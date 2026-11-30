@@ -8,7 +8,8 @@ export function getFormsError(error: unknown): string {
     const status = error.response?.status;
     if (status === 401) return 'Войдите в аккаунт, чтобы открыть свои формы.';
     if (status === 403) return 'У вас нет доступа к этой форме.';
-    if (status === 404 || status === 405) return 'Форма или нужная операция пока недоступна на сервере.';
+    if (status === 404) return 'Форма не найдена';
+    if (status === 405) return 'Форма или нужная операция пока недоступна на сервере.';
     if (status && status >= 500) return 'Ошибка сервера. Попробуйте позже.';
     const message = error.response?.data?.message ?? error.response?.data?.error;
     if (typeof message === 'string') return message;
@@ -56,6 +57,11 @@ export function createFormsClient(http: AxiosInstance, demo: () => DemoStore | n
       if (store) return store.get(id);
       const { data } = await http.get<unknown>(`/forms/${encodeURIComponent(id)}`, { timeout: 15000 });
       return parseForm(data);
+    }),
+    deleteForm: (id: string) => request(async () => {
+      const store = demo();
+      if (store) return store.delete(id);
+      await http.delete(`/forms/${encodeURIComponent(id)}`, { timeout: 15000 });
     }),
     patchForm: (id: string, payload: UpdateFormPayload) => request(async () => {
       const store = demo();

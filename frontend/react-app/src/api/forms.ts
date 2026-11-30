@@ -15,4 +15,4 @@ const client = createFormsClient(httpClient, () => {
   catch { throw new FormsError('Браузер запретил хранение форм.'); }
 });
 
-export const { clearFormListChanges, getForms, createForm, getFormById, patchForm, createQuestion, publishForm, reorderQuestions } = client;
+export const { clearFormListChanges, getForms, createForm, getFormById, deleteForm, patchForm, createQuestion, publishForm, reorderQuestions } = client;
