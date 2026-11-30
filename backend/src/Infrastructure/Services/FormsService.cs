@@ -44,21 +44,126 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
                     Title = f.Title,
                     Description = f.Description,
                     Status = f.Status,
-                    CreatedAt = f.CreatedAt
+                    CreatedAt = f.CreatedAt,
+                    UpdatedAt = f.UpdatedAt,
+                    ResponsesCount = f.Responses.Count()
                 })
                 .ToListAsync();
 
             return forms;
         }
 
-        public Task PublishFormAsync(Guid formId)
+        public async Task<FormDetailsDto?> PublishFormAsync(Guid formId, Guid ownerId)
         {
-            throw new NotImplementedException();
+            var form = await OwnedForm(formId, ownerId);
+            if (form == null || string.Equals(form.Status, FormStatuses.Closed, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            if (!form.Questions.Any(question => question.DeletedAt == null))
+            {
+                throw new InvalidOperationException("Добавьте хотя бы один вопрос перед публикацией.");
+            }
+
+            form.Status = FormStatuses.Published;
+            form.PublishedAt ??= DateTime.UtcNow;
+            form.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return await GetFormWithQuestionsAsync(formId, ownerId);
         }
 
-        public Task DeleteFormAsync(Guid formId)
+        public async Task<FormDetailsDto?> CloseFormAsync(Guid formId, Guid ownerId)
         {
-            throw new NotImplementedException();
+            var form = await OwnedForm(formId, ownerId);
+            if (form == null || !string.Equals(form.Status, FormStatuses.Published, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            form.Status = FormStatuses.Closed;
+            form.ClosedAt = DateTime.UtcNow;
+            form.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return await GetFormWithQuestionsAsync(formId, ownerId);
+        }
+
+        public async Task<bool> DeleteFormAsync(Guid formId, Guid ownerId)
+        {
+            var form = await _context.Forms
+                .FirstOrDefaultAsync(item => item.Id == formId && item.OwnerId == ownerId && item.DeletedAt == null);
+            if (form == null)
+            {
+                return false;
+            }
+
+            var now = DateTime.UtcNow;
+            form.DeletedAt = now;
+            form.UpdatedAt = now;
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<string?> GetFormStatusAsync(Guid formId)
+        {
+            return await _context.Forms
+                .AsNoTracking()
+                .Where(item => item.Id == formId && item.DeletedAt == null)
+                .Select(item => item.Status)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<IReadOnlyList<FormResponseReportDto>?> GetResponsesAsync(Guid formId, Guid ownerId)
+        {
+            var exists = await _context.Forms.AnyAsync(item => item.Id == formId && item.OwnerId == ownerId && item.DeletedAt == null);
+            if (!exists)
+            {
+                return null;
+            }
+
+            var responses = await _context.Responses
+                .AsNoTracking()
+                .Where(item => item.FormId == formId)
+                .Include(item => item.Answers)
+                    .ThenInclude(answer => answer.Question)
+                .Include(item => item.Answers)
+                    .ThenInclude(answer => answer.Option)
+                .OrderBy(item => item.SubmittedAt)
+                .ToListAsync();
+
+            return responses.Select(item => new FormResponseReportDto
+            {
+                ResponseId = item.Id,
+                RespondentName = item.RespondentName ?? string.Empty,
+                SubmittedAt = item.SubmittedAt,
+                Answers = item.Answers
+                    .GroupBy(answer => answer.QuestionId)
+                    .Select(group =>
+                    {
+                        var question = group.First().Question;
+                        var values = group.Select(answer =>
+                            answer.Option?.Text
+                            ?? answer.ValueText
+                            ?? answer.ValueNumber?.ToString()
+                            ?? string.Empty);
+                        return new ReportAnswerDto
+                        {
+                            QuestionId = group.Key,
+                            QuestionText = question?.Text ?? string.Empty,
+                            SortOrder = question?.SortOrder ?? 0,
+                            Value = string.Join(", ", values.Where(value => value.Length > 0))
+                        };
+                    })
+                    .OrderBy(answer => answer.SortOrder)
+                    .ToList()
+            }).ToList();
+        }
+
+        private Task<Form?> OwnedForm(Guid formId, Guid ownerId)
+        {
+            return _context.Forms
+                .Include(item => item.Questions)
+                .FirstOrDefaultAsync(item => item.Id == formId && item.OwnerId == ownerId && item.DeletedAt == null);
         }
 
         public async Task<FormDetailsDto?> GetFormWithQuestionsAsync(Guid formId, Guid ownerId)
@@ -182,7 +287,7 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
             };
         }
 
-        public async Task<SubmitResponseResult> SubmitResponseAsync(Guid formId, List<SubmitAnswerItemDto>? answers)
+        public async Task<SubmitResponseResult> SubmitResponseAsync(Guid formId, List<SubmitAnswerItemDto>? answers, string? respondentName = null)
         {
             var form = await _context.Forms
                 .AsNoTracking()
@@ -301,20 +406,29 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
                             }
 
                             var el = first.ValueNumber.Value;
-                            if (el.ValueKind != JsonValueKind.Number || !el.TryGetInt32(out var numValue))
+                            if (el.ValueKind != JsonValueKind.Number)
                             {
                                 return new SubmitResponseResult(
                                     null,
-                                    $"Некорректное целое число для вопроса '{question.Text}'.",
+                                    $"Некорректное число для вопроса '{question.Text}'.",
                                     IsBadRequest: true);
                             }
 
-                            answersToInsert.Add(new Answer
+                            var numericAnswer = new Answer
                             {
                                 ResponseId = responseId,
-                                QuestionId = question.Id,
-                                ValueNumber = numValue
-                            });
+                                QuestionId = question.Id
+                            };
+                            if (el.TryGetInt32(out var numValue))
+                            {
+                                numericAnswer.ValueNumber = numValue;
+                            }
+                            else
+                            {
+                                numericAnswer.ValueText = el.GetRawText();
+                            }
+
+                            answersToInsert.Add(numericAnswer);
                             break;
                         }
 
@@ -433,6 +547,7 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
                 Id = responseId,
                 FormId = form.Id,
                 SubmittedAt = submittedAt,
+                RespondentName = string.IsNullOrWhiteSpace(respondentName) ? null : respondentName.Trim(),
                 Answers = answersToInsert
             };
 

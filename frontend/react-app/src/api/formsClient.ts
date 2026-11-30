@@ -1,6 +1,8 @@
 import { isAxiosError, type AxiosInstance } from 'axios';
 import { DevSessionError } from './devAccount.ts';
 import { FormsError, parseCreatedForm, parseForm, parseForms, parseQuestion, type CreateFormPayload, type CreateQuestionPayload, type FormDto, type UpdateFormPayload } from './formsData.ts';
+export interface FormReportAnswer { questionId: string; questionText: string; sortOrder: number; value: string }
+export interface FormReportResponse { responseId: string; respondentName: string; submittedAt: string; answers: FormReportAnswer[] }
 export function getFormsError(error: unknown): string {
   if (error instanceof FormsError || error instanceof DevSessionError) return error.message;
   if (isAxiosError(error)) {
@@ -92,6 +94,15 @@ export function createFormsClient(http: AxiosInstance) {
     publishForm: (id: string) => request(async () => {
       const { data } = await http.post<unknown>(`/forms/${encodeURIComponent(id)}/publish`, {}, { timeout: 15000 });
       return parseForm(data);
+    }),
+    closeForm: (id: string) => request(async () => {
+      const { data } = await http.post<unknown>(`/forms/${encodeURIComponent(id)}/close`, {}, { timeout: 15000 });
+      return parseForm(data);
+    }),
+    getFormReport: (id: string) => request(async () => {
+      const { data } = await http.get<unknown>(`/forms/${encodeURIComponent(id)}/responses`, { timeout: 15000 });
+      if (!Array.isArray(data)) throw new FormsError('Не удалось прочитать ответы.');
+      return data as FormReportResponse[];
     }),
   };
 }

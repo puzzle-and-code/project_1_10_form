@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { isAxiosError } from 'axios'
+import { refreshClient } from '../api/httpClient'
 import {
   Button,
   FieldError,
@@ -15,8 +17,11 @@ export default function SignPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
+  const navigate = useNavigate()
   const [submitted, setSubmitted] = useState(false)
   const [isSuccessOpen, setIsSuccessOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [serverError, setServerError] = useState('')
 
   // Проверяем текущие значения полей.
   const errors = {
@@ -39,18 +44,30 @@ export default function SignPage() {
         : '',
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-
     setSubmitted(true)
+    setServerError('')
+    if (Object.values(errors).some(Boolean) || pending) return
 
-    // Если хотя бы одно поле содержит ошибку останавливаемся.
-    const hasErrors = Object.values(errors).some(Boolean)
-
-    if (hasErrors) return
-
-    // Демо: при подключении API открывать окно только после успешного ответа.
-    setIsSuccessOpen(true)
+    setPending(true)
+    try {
+      const trimmedEmail = email.trim()
+      await refreshClient.post('/auth/register', {
+        email: trimmedEmail,
+        password,
+        display_name: trimmedEmail.split('@')[0] || 'Пользователь',
+      })
+      setIsSuccessOpen(true)
+    } catch (error) {
+      const data = isAxiosError(error) ? error.response?.data : null
+      const fieldErrors = data?.errors && typeof data.errors === 'object'
+        ? Object.values(data.errors).flat().filter((item: unknown) => typeof item === 'string')
+        : []
+      setServerError(data?.message || fieldErrors[0] || 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.')
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -119,8 +136,10 @@ export default function SignPage() {
           <FieldError>{errors.confirmPassword}</FieldError>
         </TextField>
 
-        <Button type="submit" className="w-full">
-          Зарегистрироваться
+        {serverError && <p role="alert" className="text-sm text-danger">{serverError}</p>}
+
+        <Button type="submit" className="w-full" isDisabled={pending}>
+          {pending ? 'Регистрируем…' : 'Зарегистрироваться'}
         </Button>
       </form>
 
@@ -145,9 +164,9 @@ export default function SignPage() {
               <Button
                 type="button"
                 autoFocus
-                onPress={() => setIsSuccessOpen(false)}
+                onPress={() => navigate('/login')}
               >
-                ОК
+                Войти
               </Button>
             </Modal.Footer>
           </Modal.Dialog>

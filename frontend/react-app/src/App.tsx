@@ -7,6 +7,7 @@ import FormsPage from './pages/Forms';
 import SignPage from './pages/Sign';
 import AuthorizationPage from './pages/Authorization';
 import FormDetailsPage from './pages/FormDetails';
+import FormReportPage from './pages/FormReport/FormReportPage';
 import PublicFormPage from './pages/PublicForm';
 
 export default function App() {
@@ -36,6 +37,14 @@ function OwnerApp() {
           />
           <Route path="/createform" element={<Navigate to="/forms?create=1" replace />} />
           <Route path="/editform" element={<Navigate to="/forms?create=1" replace />} />
+          <Route
+            path="/forms/:id/report"
+            element={
+              <ProtectedRoute>
+                <FormReportPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/forms/:id"
             element={

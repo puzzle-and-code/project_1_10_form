@@ -17,6 +17,8 @@ function ParticipantForm({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [drafts, setDrafts] = useState<AnswerDrafts>({});
+  const [respondentName, setRespondentName] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -49,6 +51,13 @@ function ParticipantForm({ id }: { id: string }) {
     event.preventDefault();
     if (submitting.current || receipt) return;
     setAttempted(true);
+    const name = respondentName.trim();
+    if (!name) {
+      setNameError('Укажите ФИО.');
+      formElement.current?.querySelector<HTMLElement>('#respondent-name')?.focus();
+      return;
+    }
+    setNameError(null);
     if (!validation.valid) {
       requestAnimationFrame(() => formElement.current?.querySelector<HTMLElement>('[data-answer-invalid="true"] input, [data-answer-invalid="true"] textarea')?.focus());
       return;
@@ -58,7 +67,7 @@ function ParticipantForm({ id }: { id: string }) {
     setSendError(null);
     submissionId.current ||= crypto.randomUUID();
     try {
-      const saved = await publicFormsClient.submitResponse(id, { submissionId: submissionId.current, answers: validation.answers });
+      const saved = await publicFormsClient.submitResponse(id, { submissionId: submissionId.current, respondentName: name, answers: validation.answers });
       setReceipt(saved);
     } catch (error) {
       setSendError(getPublicFormsError(error));
@@ -93,6 +102,14 @@ function ParticipantForm({ id }: { id: string }) {
               {form.description && <p className="whitespace-pre-wrap break-words text-muted">{form.description}</p>}
               <p className="text-sm text-muted">Вопросы со звёздочкой * обязательны.</p>
             </Card>
+            <Card className="p-6 sm:p-8">
+              <TextField value={respondentName} onChange={value => { setRespondentName(value); setNameError(null); }} isRequired isInvalid={Boolean(nameError)} validationBehavior="aria">
+                <Label>ФИО респондента *</Label>
+                <Input id="respondent-name" name="respondentName" autoComplete="name" placeholder="Иванов Иван Иванович" />
+                <Description>Обязательное поле. Ответ сохранится вместе с анкетой.</Description>
+                {nameError && <FieldError>{nameError}</FieldError>}
+              </TextField>
+            </Card>
             {questions.map((question, index) => (
               <Card key={question.id} data-answer-invalid={attempted && Boolean(validation.errors[question.id])} className="p-6 sm:p-8">
                 <AnswerField question={question} index={index} value={drafts[question.id]} disabled={sending}
@@ -102,7 +119,7 @@ function ParticipantForm({ id }: { id: string }) {
             {attempted && !validation.valid && <p role="alert" className="text-sm text-danger">Проверьте выделенные вопросы.</p>}
             {sendError && <Alert status="danger"><Alert.Indicator /><Alert.Content><Alert.Title>Ответ пока не сохранён</Alert.Title><Alert.Description>{sendError}</Alert.Description></Alert.Content></Alert>}
             <div className="flex flex-wrap items-center gap-4">
-              <Button type="submit" isDisabled={sending} className="min-w-40">{sending ? <><Spinner size="sm" />Отправляем…</> : 'Отправить ответы'}</Button>
+              <Button type="submit" isDisabled={sending} className="min-w-40">{sending ? <><Spinner size="sm" />Отправляем…</> : 'Отправить'}</Button>
             </div>
           </form>
         )}

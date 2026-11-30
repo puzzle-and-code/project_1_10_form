@@ -3,7 +3,7 @@ import { FormsError, parseForm, type FormDto, type QuestionDto } from './formsDa
 export type AnswerValue = string | number | string[];
 export type AnswerDrafts = Record<string, string | string[]>;
 export interface FormAnswer { questionId: string; value: AnswerValue }
-export interface SubmitResponsePayload { submissionId: string; answers: FormAnswer[] }
+export interface SubmitResponsePayload { submissionId: string; respondentName?: string; answers: FormAnswer[] }
 export interface ResponseReceipt { responseId: string; submittedAt: string }
 
 export function validateAnswers(questions: QuestionDto[], drafts: AnswerDrafts) {

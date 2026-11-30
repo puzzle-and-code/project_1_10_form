@@ -18,6 +18,20 @@ namespace FormBuilderWithAnalytics.src.Api.Controllers
                 _formsService = formsService;
             }
 
+            [HttpGet]
+            public async Task<IActionResult> List()
+            {
+                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                                  ?? User.FindFirstValue("sub");
+                if (userIdClaim == null || !Guid.TryParse(userIdClaim, out Guid ownerId))
+                {
+                    return Unauthorized(new { message = "Не удалось определить ID пользователя из токена." });
+                }
+
+                var forms = await _formsService.GetUserFormsAsync(ownerId);
+                return Ok(forms);
+            }
+
             // POST: api/CreationForms/draft
             [HttpPost("draft")]
             public async Task<IActionResult> CreateDraft([FromBody] FormDto formDto)
