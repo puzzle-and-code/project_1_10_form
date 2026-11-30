@@ -101,3 +101,20 @@ test('choice questions use backend option objects and normalize the returned typ
   assert.equal(question.type, 'multiple_choice');
   assert.deepEqual(question.options.map(option => option.id), ['o1', 'o2']);
 });
+
+test('deleting a real form sends DELETE for the encoded ID and reports server failure', async () => {
+  let failure = false;
+  const http = axios.create({ adapter: async config => {
+    assert.equal(config.method, 'delete');
+    assert.equal(config.url, '/forms/form%2Fid');
+    if (failure) {
+      throw new AxiosError('Failed', undefined, config, undefined, { config, status: 403, statusText: '', data: {}, headers: {} });
+    }
+    return { data: '', status: 204, statusText: 'No Content', headers: {}, config };
+  } });
+  const client = createFormsClient(http);
+
+  await client.deleteForm('form/id');
+  failure = true;
+  await assert.rejects(client.deleteForm('form/id'), error => error instanceof FormsError && error.status === 403);
+});

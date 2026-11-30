@@ -8,6 +8,7 @@ import { getForms, getFormsError, type FormSummary } from '../../api/forms';
 import { useAuth } from '../../context';
 import { mergeCreatedForms } from '../../api/formsData';
 import CreateForm from '../CreateForm';
+import DeleteFormDialog from './DeleteFormDialog';
 
 const filters = [
   { value: 'all', label: 'Все' },
@@ -60,7 +61,10 @@ function FormsContent() {
   const isLoading = currentResult === null;
   const [createdForms, setCreatedForms] = useState<FormSummary[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const forms = mergeCreatedForms(currentResult?.forms ?? [], createdForms);
+  const [formToDelete, setFormToDelete] = useState<FormSummary | null>(null);
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
+  const forms = mergeCreatedForms(currentResult?.forms ?? [], createdForms)
+    .filter((form) => !deletedIds.has(form.id));
   const error = currentResult?.error ?? null;
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
@@ -100,6 +104,13 @@ function FormsContent() {
     setStatus('all');
     setNotice(`Форма «${form.title}» создана как черновик.`);
     closeCreation();
+  }
+
+  function handleDeleted(form: FormSummary) {
+    // Даже если список обновлялся во время удаления, старый ответ не вернёт карточку.
+    setDeletedIds((previous) => new Set(previous).add(form.id));
+    setNotice(`Форма «${form.title}» удалена.`);
+    setFormToDelete(null);
   }
 
   const normalizedQuery = normalize(query);
@@ -179,10 +190,10 @@ function FormsContent() {
           {visibleForms.length > 0 ? (
             <ul aria-label="Список форм" className="list-none divide-y divide-border rounded-2xl border border-border bg-surface p-0">
               {visibleForms.map((form) => (
-                <li key={form.id}>
+                <li key={form.id} className="flex items-center gap-2 pr-3">
                   <Link
                     to={`/forms/${encodeURIComponent(form.id)}`}
-                    className="grid items-center gap-x-5 gap-y-3 rounded-xl px-5 py-4 transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:grid-cols-[minmax(0,1fr)_8rem_5rem_11rem]"
+                    className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-3 rounded-xl px-5 py-4 transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:grid-cols-[minmax(0,1fr)_8rem_5rem_11rem]"
                   >
                     <h2 className="min-w-0 break-words font-semibold">{form.title}</h2>
                     <div className="justify-self-start"><StatusChip status={form.status} /></div>
@@ -197,6 +208,7 @@ function FormsContent() {
                       </dd>
                     </dl>
                   </Link>
+                  <Button size="sm" variant="danger-soft" className="shrink-0" aria-label={`Удалить форму: ${form.title}`} onPress={() => setFormToDelete(form)}>Удалить</Button>
                 </li>
               ))}
             </ul>
@@ -212,6 +224,13 @@ function FormsContent() {
       )}
 
       {isCreating && <CreateForm onClose={closeCreation} onCreated={handleCreated} />}
+      {formToDelete && (
+        <DeleteFormDialog
+          form={formToDelete}
+          onCancel={() => setFormToDelete(null)}
+          onDeleted={() => handleDeleted(formToDelete)}
+        />
+      )}
     </section>
   );
 }
