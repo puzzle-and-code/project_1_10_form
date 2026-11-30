@@ -43,29 +43,6 @@ public class FormsController : ControllerBase
         return Ok(updated);
     }
 
-    [HttpDelete("{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid id)
-    {
-        var userClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                        ?? User.FindFirstValue("sub");
-
-        if (userClaim == null || !Guid.TryParse(userClaim, out var ownerId))
-        {
-            return Unauthorized(new { message = "Не удалось определить ID пользователя из токена." });
-        }
-
-        var deleted = await _formsService.DeleteFormAsync(id, ownerId);
-        if (!deleted)
-        {
-            return NotFound(new { message = "Форма не найдена." });
-        }
-
-        return NoContent();
-    }
-
     [HttpGet("{id:guid}/public")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(PublicFormDto), StatusCodes.Status200OK)]

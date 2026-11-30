@@ -56,21 +56,9 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
             throw new NotImplementedException();
         }
 
-        public async Task<bool> DeleteFormAsync(Guid formId, Guid ownerId)
+        public Task DeleteFormAsync(Guid formId)
         {
-            var form = await _context.Forms
-                .FirstOrDefaultAsync(f => f.Id == formId && f.OwnerId == ownerId && f.DeletedAt == null);
-
-            if (form == null)
-            {
-                return false;
-            }
-
-            var now = DateTime.UtcNow;
-            form.DeletedAt = now;
-            form.UpdatedAt = now;
-            await _context.SaveChangesAsync();
-            return true;
+            throw new NotImplementedException();
         }
 
         public async Task<FormDetailsDto?> GetFormWithQuestionsAsync(Guid formId, Guid ownerId)
