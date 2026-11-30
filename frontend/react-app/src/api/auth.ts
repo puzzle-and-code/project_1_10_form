@@ -1,4 +1,5 @@
 import { demoSession } from './demoSession.ts';
+import { DEV_ACCESS_TOKEN, getDevLogin } from './devAccount.ts';
 import { beginAuthTransition, refreshAccessToken, refreshClient } from './httpClient.ts';
 import { tokenStore } from './tokenStore.ts';
 
@@ -31,13 +32,11 @@ export interface LoginResult {
 export async function loginRequest(payload: LoginPayload): Promise<LoginResult> {
   const finish = await beginAuthTransition();
   try {
-    if (
-      import.meta.env?.DEV &&
-      payload.email === 'admin@example.com' &&
-      payload.password === 'password123'
-    ) {
+    const devSession = getDevLogin(payload, Boolean(import.meta.env?.DEV));
+    if (devSession) {
       demoSession.remember(true);
-      return { ok: true, data: demoSession.signIn() };
+      tokenStore.set(devSession.accessToken);
+      return { ok: true, data: devSession };
     }
 
     const { data } = await refreshClient.post<AuthResponse>('/auth/login', payload);
@@ -79,10 +78,12 @@ export async function refreshRequest(): Promise<AuthResponse | null> {
  * Завершает сессию пользователя (POST /auth/logout).
  */
 export async function logoutRequest(): Promise<void> {
+  const isDevSession = tokenStore.get() === DEV_ACCESS_TOKEN;
   demoSession.remember(false);
   const finish = await beginAuthTransition();
   tokenStore.clear();
   try {
+    if (isDevSession) return;
     await refreshClient.post('/auth/logout', {}, { timeout: 10000 });
   } catch {
     // Локальный выход работает и при недоступном API.

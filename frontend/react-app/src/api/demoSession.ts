@@ -1,10 +1,10 @@
 import { tokenStore } from './tokenStore.ts';
+import { DEV_ACCESS_TOKEN } from './devAccount.ts';
 
 const SESSION_KEY = 'form-builder:demo-session';
-const DEMO_TOKEN = 'mock-dev-jwt-access-token';
 
 export const demoSession = {
-  isActive: () => import.meta.env?.DEV && tokenStore.get() === DEMO_TOKEN,
+  isActive: () => import.meta.env?.DEV && tokenStore.get() === DEV_ACCESS_TOKEN,
   remember(active: boolean) {
     if (!import.meta.env?.DEV) return;
     try {
@@ -23,9 +23,9 @@ export const demoSession = {
     }
   },
   signIn() {
-    tokenStore.set(DEMO_TOKEN);
+    tokenStore.set(DEV_ACCESS_TOKEN);
     return {
-      accessToken: DEMO_TOKEN,
+      accessToken: DEV_ACCESS_TOKEN,
       user: { id: 'demo-admin', email: 'admin@example.com', name: 'Admin' },
     };
   },

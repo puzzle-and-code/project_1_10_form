@@ -4,6 +4,7 @@ import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { httpClient, refreshAccessToken, refreshClient, registerAuthFailureHandler } from '../src/api/httpClient.ts';
 import { logoutRequest } from '../src/api/auth.ts';
 import { tokenStore } from '../src/api/tokenStore.ts';
+import { DEV_ACCESS_TOKEN, DevSessionError } from '../src/api/devAccount.ts';
 
 function response(config: InternalAxiosRequestConfig, status: number, data: unknown = {}) {
   return { config, status, statusText: '', data, headers: {} };
@@ -105,4 +106,32 @@ test('logout waits for cookie rotation and never restores the old session', asyn
   await Promise.all([refresh, logout]);
   assert.deepEqual(calls, ['/auth/refresh', '/auth/logout']);
   assert.equal(tokenStore.get(), null);
+});
+
+test('test session never sends its token to the API or triggers a refresh', async () => {
+  tokenStore.set(DEV_ACCESS_TOKEN);
+  let calls = 0;
+  httpClient.defaults.adapter = refreshClient.defaults.adapter = async config => {
+    calls++;
+    throw unauthorized(config);
+  };
+  try {
+    await assert.rejects(httpClient.get('/forms'), DevSessionError);
+    assert.equal(calls, 0);
+    assert.equal(tokenStore.get(), DEV_ACCESS_TOKEN);
+  } finally {
+    tokenStore.clear();
+  }
+});
+
+test('leaving the test session clears local login without revoking a real refresh cookie', async () => {
+  tokenStore.set(DEV_ACCESS_TOKEN);
+  let calls = 0;
+  refreshClient.defaults.adapter = async config => {
+    calls++;
+    return response(config, 200);
+  };
+  await logoutRequest();
+  assert.equal(tokenStore.get(), null);
+  assert.equal(calls, 0);
 });

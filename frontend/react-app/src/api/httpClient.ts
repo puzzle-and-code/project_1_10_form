@@ -1,6 +1,7 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { AuthResponse } from './auth.ts';
 import { tokenStore } from './tokenStore.ts';
+import { DEV_ACCESS_TOKEN, DevSessionError } from './devAccount.ts';
 
 /**
  * Базовый URL для всех запросов к API.
@@ -109,7 +110,10 @@ httpClient.interceptors.request.use((config: AuthRequestConfig) => {
   }
   config.authVersion = authVersion;
   const token = tokenStore.get();
-  if (token) config.headers.set('Authorization', `Bearer ${token}`);
+  if (token === DEV_ACCESS_TOKEN && !isAuthEndpoint(config.url)) {
+    throw new DevSessionError();
+  }
+  if (token && token !== DEV_ACCESS_TOKEN) config.headers.set('Authorization', `Bearer ${token}`);
   return config;
 });
 
