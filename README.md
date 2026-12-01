@@ -37,4 +37,20 @@ WEB: [http://localhost:5173/](http://localhost:5173/)
 ### Минимальные версии для запуска:
 .NET SDK - 8.0.0 \
 Node.js - 24.0.0 \
-Docker - 4.0.0 
+Docker - 4.0.0
+
+### Деплой на Vercel
+
+Фронт и API уезжают **одним контейнером**. Корневой `Dockerfile` собирает React и ASP.NET в один образ, Vercel направляет на него весь трафик. Браузер открывает сайт и вызывает API по относительному `/api` на том же origin: refresh-cookie (`HttpOnly`, `SameSite=Lax`, путь `/api/auth`) доходит до бэкенда без CORS и без адреса бэкенда в бандле.
+
+Два контейнера, как в локальном compose, на Vercel хуже. Это два деплоя на Hobby, а кука между разными доменами потребовала бы `SameSite=None` и CORS с credentials. Postgres внутрь образа не кладём: у функции Vercel нет постоянного диска. База — внешний Postgres, строка подключения только в переменной окружения.
+
+Секреты (`ConnectionStrings__DefaultConnection`, `Jwt__Key`) задаются в Environment Variables проекта Vercel или в локальном `.env.production`, который не коммитится. Образец — `.env.production.example`. В браузер попадает только `VITE_API_URL=/api`.
+
+Один раз: `vercel link --yes --project formbuilder`, база `vercel integration add neon` и переменные `PORT=8080`, `ASPNETCORE_ENVIRONMENT=Production`, `Jwt__Key`. Строку Postgres из Neon приложение читает само (`POSTGRES_URL_NON_POOLING` или `DATABASE_URL`).
+
+Деплой:
+
+```bash
+vercel deploy --prod --yes
+``` 

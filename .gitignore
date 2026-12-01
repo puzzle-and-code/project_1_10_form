@@ -1,3 +1,5 @@
+.vercel
+
 # Visual Studio / C#
 [Oo]bj/
 [Bb]in/
@@ -10,3 +12,10 @@ project_1_10_form/backend/.vs
 node_modules/
 dist/
 build/
+
+# Секреты продакшена. Публичный frontend/react-app/.env.production (только /api) остаётся в git.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!frontend/react-app/.env.production
