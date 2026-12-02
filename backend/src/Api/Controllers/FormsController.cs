@@ -19,9 +19,21 @@ public class FormsController : ControllerBase
         _formsService = formsService;
     }
 
+    /// <summary>
+    /// Меняет название и/или описание своей формы.
+    /// </summary>
+    /// <remarks>
+    /// Обновляется только то, что передано. Название, если передано, после
+    /// удаления пробелов по краям должно быть от 1 до 200 символов: пустое
+    /// название не сохраняется, старое остаётся. Описание — до 2000 символов.
+    /// </remarks>
+    /// <response code="200">Форма обновлена и возвращена.</response>
+    /// <response code="400">Название пустое/слишком длинное или описание слишком длинное; форма не изменена.</response>
+    /// <response code="401">Нет или недействителен access-токен.</response>
+    /// <response code="404">Формы нет, она удалена или принадлежит другому пользователю.</response>
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(FormDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Patch(Guid id, [FromBody] UpdateFormDto dto)

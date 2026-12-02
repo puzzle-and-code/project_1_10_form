@@ -16,39 +16,55 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
             _context = context;
         }
 
-        public async Task<Guid> CreateDraftAsync(FormDto formDto, Guid ownerId)
+        public async Task<FormCreatedDto> CreateDraftAsync(CreateFormDto dto, Guid ownerId)
         {
+            // Название уже проверено в CreateFormDto (не пустое, до 200 символов),
+            // поэтому подмены на "Без названия" больше нет.
+            var now = DateTime.UtcNow;
             var form = new Form
             {
                 OwnerId = ownerId,
-                Title = formDto.Title ?? "Без названия",
-                Description = formDto.Description ?? string.Empty,
+                Title = dto.Title!.Trim(),
+                Description = dto.Description ?? string.Empty,
                 Status = FormStatuses.Draft,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
+                CreatedAt = now,
+                UpdatedAt = now
             };
 
             _context.Forms.Add(form);
             await _context.SaveChangesAsync();
 
-            return form.Id;
+            return new FormCreatedDto
+            {
+                Id = form.Id,
+                FormId = form.Id,
+                Title = form.Title,
+                Description = form.Description,
+                Status = form.Status,
+                CreatedAt = form.CreatedAt,
+                UpdatedAt = form.UpdatedAt
+            };
         }
 
-        public async Task<IEnumerable<FormDto>> GetUserFormsAsync(Guid userId)
+        public async Task<List<FormListItemDto>> GetUserFormsAsync(Guid userId)
         {
-            var forms = await _context.Forms
+            // Только свои и неудалённые формы; недавно изменённые — сверху.
+            // Id в конце сортировки нужен, чтобы порядок был стабильным при равных датах.
+            return await _context.Forms
+                .AsNoTracking()
                 .Where(f => f.OwnerId == userId && f.DeletedAt == null)
-                .Select(f => new FormDto
+                .OrderByDescending(f => f.UpdatedAt)
+                .ThenByDescending(f => f.CreatedAt)
+                .ThenBy(f => f.Id)
+                .Select(f => new FormListItemDto
                 {
                     Id = f.Id,
                     Title = f.Title,
-                    Description = f.Description,
                     Status = f.Status,
-                    CreatedAt = f.CreatedAt
+                    ResponsesCount = f.Responses.Count(),
+                    UpdatedAt = f.UpdatedAt
                 })
                 .ToListAsync();
-
-            return forms;
         }
 
         public Task PublishFormAsync(Guid formId)
@@ -116,7 +132,7 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
 
             if (dto.Title != null)
             {
-                form.Title = dto.Title;
+                form.Title = dto.Title.Trim();
             }
 
             if (dto.Description != null)
