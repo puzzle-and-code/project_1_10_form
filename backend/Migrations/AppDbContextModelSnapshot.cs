@@ -275,6 +275,11 @@ namespace FormBuilderWithAnalytics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("form_id");
 
+                    b.Property<string>("RespondentName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("respondent_name");
+
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("submitted_at");

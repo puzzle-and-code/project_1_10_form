@@ -43,6 +43,96 @@ public class FormsController : ControllerBase
         return Ok(updated);
     }
 
+    [HttpPost("{id:guid}/publish")]
+    public async Task<IActionResult> Publish(Guid id)
+    {
+        if (!TryGetOwnerId(out var ownerId, out var unauthorized))
+        {
+            return unauthorized!;
+        }
+
+        try
+        {
+            var updated = await _formsService.PublishFormAsync(id, ownerId);
+            if (updated == null)
+            {
+                return NotFound(new { message = "Форма не найдена." });
+            }
+
+            return Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:guid}/close")]
+    public async Task<IActionResult> Close(Guid id)
+    {
+        if (!TryGetOwnerId(out var ownerId, out var unauthorized))
+        {
+            return unauthorized!;
+        }
+
+        var updated = await _formsService.CloseFormAsync(id, ownerId);
+        if (updated == null)
+        {
+            return NotFound(new { message = "Опубликованная форма не найдена." });
+        }
+
+        return Ok(updated);
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        if (!TryGetOwnerId(out var ownerId, out var unauthorized))
+        {
+            return unauthorized!;
+        }
+
+        var deleted = await _formsService.DeleteFormAsync(id, ownerId);
+        if (!deleted)
+        {
+            return NotFound(new { message = "Форма не найдена." });
+        }
+
+        return NoContent();
+    }
+
+    [HttpGet("{id:guid}/responses")]
+    public async Task<IActionResult> Responses(Guid id)
+    {
+        if (!TryGetOwnerId(out var ownerId, out var unauthorized))
+        {
+            return unauthorized!;
+        }
+
+        var report = await _formsService.GetResponsesAsync(id, ownerId);
+        if (report == null)
+        {
+            return NotFound(new { message = "Форма не найдена." });
+        }
+
+        return Ok(report);
+    }
+
+    private bool TryGetOwnerId(out Guid ownerId, out IActionResult? unauthorized)
+    {
+        ownerId = Guid.Empty;
+        var userClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? User.FindFirstValue("sub");
+        if (userClaim == null || !Guid.TryParse(userClaim, out ownerId))
+        {
+            unauthorized = Unauthorized(new { message = "Не удалось определить ID пользователя из токена." });
+            return false;
+        }
+
+        unauthorized = null;
+        return true;
+    }
+
     [HttpGet("{id:guid}/public")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(PublicFormDto), StatusCodes.Status200OK)]

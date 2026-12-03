@@ -1,5 +1,5 @@
 import { demoSession } from './demoSession.ts';
-import { DEV_ACCESS_TOKEN, getDevLogin } from './devAccount.ts';
+import { DEV_ACCESS_TOKEN } from './devAccount.ts';
 import { beginAuthTransition, refreshAccessToken, refreshClient } from './httpClient.ts';
 import { tokenStore } from './tokenStore.ts';
 
@@ -32,18 +32,12 @@ export interface LoginResult {
 export async function loginRequest(payload: LoginPayload): Promise<LoginResult> {
   const finish = await beginAuthTransition();
   try {
-    const devSession = getDevLogin(payload, Boolean(import.meta.env?.DEV));
-    if (devSession) {
-      demoSession.remember(true);
-      tokenStore.set(devSession.accessToken);
-      return { ok: true, data: devSession };
-    }
-
     const { data } = await refreshClient.post<AuthResponse>('/auth/login', payload);
     if (typeof data?.accessToken !== 'string' || !data.accessToken.trim()) {
       return { ok: false, error: 'Сервер не подтвердил вход.' };
     }
     demoSession.remember(false);
+    if (tokenStore.get() === DEV_ACCESS_TOKEN) tokenStore.clear();
     tokenStore.set(data.accessToken);
     return { ok: true, data };
   } catch (error: any) {
@@ -66,7 +60,8 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResult> 
  * Браузер автоматически прикрепляет HttpOnly cookie с refreshToken благодаря withCredentials: true.
  */
 export async function refreshRequest(): Promise<AuthResponse | null> {
-  if (demoSession.restore()) return demoSession.signIn();
+  demoSession.remember(false);
+  if (tokenStore.get() === DEV_ACCESS_TOKEN) tokenStore.clear();
   try {
     return await refreshAccessToken();
   } catch {

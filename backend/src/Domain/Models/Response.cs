@@ -18,6 +18,10 @@ namespace FormBuilderWithAnalytics.src.Domain.Models
         [Column("submitted_at")]
         public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
 
+        [Column("respondent_name")]
+        [MaxLength(200)]
+        public string? RespondentName { get; set; }
+
         public ICollection<Answer> Answers { get; set; } = new List<Answer>();
     }
 }

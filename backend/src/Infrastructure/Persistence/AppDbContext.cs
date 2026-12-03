@@ -107,6 +107,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id").HasColumnType("uuid");
             entity.Property(e => e.FormId).HasColumnName("form_id").HasColumnType("uuid").IsRequired();
             entity.Property(e => e.SubmittedAt).HasColumnName("submitted_at").HasColumnType("timestamptz").IsRequired();
+            entity.Property(e => e.RespondentName).HasColumnName("respondent_name").HasMaxLength(200);
 
             entity.HasIndex(e => e.FormId).HasDatabaseName("ix_responses_form_id");
 
