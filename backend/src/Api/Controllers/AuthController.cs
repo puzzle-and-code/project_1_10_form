@@ -16,6 +16,15 @@ public class AuthController : ControllerBase
         _authService = authService;
     }
 
+    /// <summary>
+    /// Регистрирует пользователя и сразу открывает сессию — так же, как вход.
+    /// </summary>
+    /// <remarks>
+    /// Email сохраняется в нижнем регистре. Пароль: 8–72 символа, хотя бы одна
+    /// буква и одна цифра, без пробельных символов и кириллицы.
+    /// </remarks>
+    /// <response code="200">{ accessToken, user }; refresh-токен выставлен в HttpOnly-cookie.</response>
+    /// <response code="400">Данные не прошли проверку, либо email уже занят (в любом регистре): в теле message.</response>
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto model)
     {
@@ -24,8 +33,15 @@ public class AuthController : ControllerBase
 
         try
         {
-            await _authService.RegisterAsync(model);
-            return Ok(new { message = "Регистрация прошла успешно!" });
+            var result = await _authService.RegisterAsync(model);
+
+            SetRefreshCookie(result.RefreshToken);
+
+            return Ok(new
+            {
+                accessToken = result.AccessToken,
+                user = result.User
+            });
         }
         catch (InvalidOperationException ex)
         {
