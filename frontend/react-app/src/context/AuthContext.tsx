@@ -7,10 +7,12 @@ import {
   type AuthResponse,
   type LoginPayload,
   type LoginResult,
+  type RegisterPayload,
   type User,
   loginRequest,
   logoutRequest,
   refreshRequest,
+  registerRequest,
 } from '../api/auth';
 import { clearFormListChanges } from '../api/forms';
 import { registerAuthFailureHandler } from '../api/httpClient';
@@ -101,6 +103,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [],
   );
 
+  const register = useCallback(async (payload: RegisterPayload): Promise<LoginResult> => {
+    const result = await registerRequest(payload);
+    if (result.ok && result.data) {
+      clearFormListChanges();
+      setUser(result.data.user ?? { email: payload.email });
+    }
+    return result;
+  }, []);
+
   /**
    * Логаут: вызывает POST /auth/logout и обязательно очищает access-токен и пользователя
    */
@@ -120,6 +131,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isAuthenticated: Boolean(user && tokenStore.get()),
     isLoading,
     login,
+    register,
     logout,
     refreshSession,
   };

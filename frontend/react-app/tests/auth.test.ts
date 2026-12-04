@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { httpClient, refreshAccessToken, refreshClient, registerAuthFailureHandler } from '../src/api/httpClient.ts';
-import { logoutRequest } from '../src/api/auth.ts';
+import { logoutRequest, registerRequest } from '../src/api/auth.ts';
 import { tokenStore } from '../src/api/tokenStore.ts';
 import { DEV_ACCESS_TOKEN, DevSessionError } from '../src/api/devAccount.ts';
 
@@ -134,4 +134,27 @@ test('leaving the test session clears local login without revoking a real refres
   await logoutRequest();
   assert.equal(tokenStore.get(), null);
   assert.equal(calls, 0);
+});
+
+test('registration starts a session from its own response and reports duplicate email', async () => {
+  const payload = { email: 'new@example.test', password: 'Example123', display_name: 'New' };
+  const user = { id: 'new', email: payload.email };
+  tokenStore.clear();
+  refreshClient.defaults.adapter = async config => {
+    assert.equal(config.method, 'post');
+    assert.equal(config.url, '/auth/register');
+    assert.equal(config.withCredentials, true);
+    assert.deepEqual(JSON.parse(config.data), payload);
+    return response(config, 200, { accessToken: 'registered-token', user });
+  };
+
+  assert.deepEqual(await registerRequest(payload), { ok: true, data: { accessToken: 'registered-token', user } });
+  assert.equal(tokenStore.get(), 'registered-token');
+
+  tokenStore.clear();
+  refreshClient.defaults.adapter = async config => {
+    throw new AxiosError('Bad request', undefined, config, undefined, response(config, 400, { message: 'Email уже занят.' }));
+  };
+  assert.deepEqual(await registerRequest(payload), { ok: false, error: 'Email уже занят.' });
+  assert.equal(tokenStore.get(), null);
 });

@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { demoSession } from './demoSession.ts';
 import { DEV_ACCESS_TOKEN } from './devAccount.ts';
 import { beginAuthTransition, refreshAccessToken, refreshClient } from './httpClient.ts';
@@ -14,6 +15,10 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface RegisterPayload extends LoginPayload {
+  display_name: string;
+}
+
 export interface AuthResponse {
   accessToken: string;
   user?: User;
@@ -25,6 +30,14 @@ export interface LoginResult {
   data?: AuthResponse;
 }
 
+function acceptSession(data: AuthResponse | null | undefined): data is AuthResponse {
+  if (typeof data?.accessToken !== 'string' || !data.accessToken.trim()) return false;
+  demoSession.remember(false);
+  if (tokenStore.get() === DEV_ACCESS_TOKEN) tokenStore.clear();
+  tokenStore.set(data.accessToken);
+  return true;
+}
+
 /**
  * Выполняет вход в систему (POST /auth/login).
  * Бэкенд возвращает { accessToken, user } и устанавливает HttpOnly cookie с refreshToken.
@@ -33,12 +46,7 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResult> 
   const finish = await beginAuthTransition();
   try {
     const { data } = await refreshClient.post<AuthResponse>('/auth/login', payload);
-    if (typeof data?.accessToken !== 'string' || !data.accessToken.trim()) {
-      return { ok: false, error: 'Сервер не подтвердил вход.' };
-    }
-    demoSession.remember(false);
-    if (tokenStore.get() === DEV_ACCESS_TOKEN) tokenStore.clear();
-    tokenStore.set(data.accessToken);
+    if (!acceptSession(data)) return { ok: false, error: 'Сервер не подтвердил вход.' };
     return { ok: true, data };
   } catch (error: any) {
     const serverMessage =
@@ -50,6 +58,28 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResult> 
       ok: false,
       error: serverMessage || 'Не удалось войти. Проверьте соединение с сервером.',
     };
+  } finally {
+    finish();
+  }
+}
+
+export async function registerRequest(payload: RegisterPayload): Promise<LoginResult> {
+  const finish = await beginAuthTransition();
+  try {
+    const { data } = await refreshClient.post<AuthResponse>('/auth/register', payload);
+    if (!acceptSession(data)) {
+      return { ok: false, error: 'Аккаунт создан, но сервер не выдал сессию. Войдите с новым паролем.' };
+    }
+    return { ok: true, data };
+  } catch (error) {
+    const data = isAxiosError(error) ? error.response?.data : null;
+    const fieldErrors = data?.errors && typeof data.errors === 'object'
+      ? Object.values(data.errors).flat()
+      : [];
+    const message = [data?.message, ...fieldErrors].find(
+      (value): value is string => typeof value === 'string' && Boolean(value.trim()),
+    );
+    return { ok: false, error: message ?? 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.' };
   } finally {
     finish();
   }
