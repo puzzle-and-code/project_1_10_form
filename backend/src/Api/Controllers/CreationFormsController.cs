@@ -18,45 +18,70 @@ namespace FormBuilderWithAnalytics.src.Api.Controllers
                 _formsService = formsService;
             }
 
-            [HttpGet]
-            public async Task<IActionResult> List()
+            /// <summary>
+            /// Создаёт черновик формы текущего пользователя.
+            /// </summary>
+            /// <remarks>
+            /// Название обязательно (после удаления пробелов по краям от 1 до 200
+            /// символов), описание — до 2000 символов. Старый адрес
+            /// POST /api/forms/draft работает так же и оставлен для совместимости.
+            ///
+            /// Пример тела:
+            ///
+            ///     { "title": "Опрос студентов", "description": "Короткий опрос про учебу" }
+            /// </remarks>
+            /// <param name="dto">Название и описание новой формы.</param>
+            /// <response code="201">Черновик создан; в теле id формы (поле id).</response>
+            /// <response code="400">Название пустое или длиннее 200 символов, либо описание длиннее 2000; форма не создана.</response>
+            /// <response code="401">Нет или недействителен access-токен.</response>
+            [HttpPost]
+            [HttpPost("draft")]
+            [Produces("application/json")]
+            [ProducesResponseType(typeof(FormCreatedDto), StatusCodes.Status201Created)]
+            [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+            [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+            public async Task<IActionResult> CreateDraft([FromBody] CreateFormDto dto)
             {
+                // Достаем ID пользователя из JWT-токена
                 var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
                                   ?? User.FindFirstValue("sub");
+
                 if (userIdClaim == null || !Guid.TryParse(userIdClaim, out Guid ownerId))
                 {
                     return Unauthorized(new { message = "Не удалось определить ID пользователя из токена." });
                 }
 
-                var forms = await _formsService.GetUserFormsAsync(ownerId);
-                return Ok(forms);
+                var created = await _formsService.CreateDraftAsync(dto, ownerId);
+
+                // Location указывает на чтение формы: GET /api/forms/{id}.
+                return Created($"/api/forms/{created.Id}", created);
             }
 
-            // POST: api/CreationForms/draft
-            [HttpPost("draft")]
-            public async Task<IActionResult> CreateDraft([FromBody] FormDto formDto)
+            /// <summary>
+            /// Список своих форм.
+            /// </summary>
+            /// <remarks>
+            /// Только свои неудалённые формы. У каждой: id, название, статус
+            /// (draft / published / closed), число ответов и дата изменения.
+            /// Сначала идут недавно изменённые.
+            /// </remarks>
+            /// <response code="200">Массив форм (пустой, если форм нет).</response>
+            /// <response code="401">Нет или недействителен access-токен.</response>
+            [HttpGet]
+            [Produces("application/json")]
+            [ProducesResponseType(typeof(List<FormListItemDto>), StatusCodes.Status200OK)]
+            [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+            public async Task<IActionResult> GetMyForms()
             {
-                try
+                var userClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                                ?? User.FindFirstValue("sub");
+
+                if (userClaim == null || !Guid.TryParse(userClaim, out var ownerId))
                 {
-                    // 1. Достаем ID пользователя из JWT-токена
-                    var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                                      ?? User.FindFirstValue("sub");
-
-                    if (userIdClaim == null || !Guid.TryParse(userIdClaim, out Guid ownerId))
-                    {
-                        return Unauthorized(new { message = "Не удалось определить ID пользователя из токена." });
-                    }
-
-                    // 2. Создаем черновик, передавая ID
-                    var formId = await _formsService.CreateDraftAsync(formDto, ownerId);
-
-                    return Ok(new { Message = "Черновик успешно создан", FormId = formId });
+                    return Unauthorized(new { message = "Не удалось определить ID пользователя из токена." });
                 }
-                catch (Exception ex)
-                {
-                    var innerMessage = ex.InnerException?.Message ?? ex.Message;
-                    return BadRequest(new { Error = innerMessage });
-                }
+
+                return Ok(await _formsService.GetUserFormsAsync(ownerId));
             }
 
             [HttpGet("{id}")]
