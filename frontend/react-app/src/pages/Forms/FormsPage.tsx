@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   Alert, Button, Chip, EmptyState, Input, Label, Separator,
   Spinner, Surface, TextField, ToggleButton, ToggleButtonGroup,
@@ -50,6 +50,7 @@ export default function FormsPage() {
 }
 
 function FormsContent() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isCreating = searchParams.get('create') === '1';
   const [attempt, setAttempt] = useState(0);
@@ -104,6 +105,7 @@ function FormsContent() {
     setStatus('all');
     setNotice(`Форма «${form.title}» создана как черновик.`);
     closeCreation();
+    navigate(`/forms/${encodeURIComponent(form.id)}`);
   }
 
   function handleDeleted(form: FormSummary) {

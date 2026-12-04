@@ -10,3 +10,6 @@ project_1_10_form/backend/.vs
 node_modules/
 dist/
 build/
+
+# Agents
+.cursor/

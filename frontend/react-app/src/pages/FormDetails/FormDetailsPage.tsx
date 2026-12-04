@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   Alert,
@@ -13,6 +14,7 @@ import {
   TextArea,
   TextField,
 } from '@heroui/react';
+import { closeForm } from '../../api/forms';
 import { FormQuestions } from './FormQuestions';
 import { useFormDetails } from './useFormDetails';
 
@@ -23,6 +25,8 @@ export default function FormDetailsPage() {
 
 function FormDetails() {
   const navigate = useNavigate();
+  const [isClosing, setIsClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
   const {
     id,
     form,
@@ -48,6 +52,7 @@ function FormDetails() {
     isDraft,
     isPublished,
     isCompleted,
+    reload,
     questionsCount,
     appendQuestion,
     replaceQuestions,
@@ -64,7 +69,6 @@ function FormDetails() {
     handlePublish,
     handleCopyLink,
     handleReset,
-    reload,
   } = useFormDetails();
 
   // -------------------------------------------------------------------------
@@ -359,14 +363,43 @@ function FormDetails() {
               <p className="text-xs text-emerald-800">
                 Откройте форму, чтобы заполнить её и отправить ответы.
               </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" size="sm" onPress={() => navigate(`/forms/${id}/report`)}>
+                  Показать отчёт
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  isDisabled={isClosing}
+                  onPress={async () => {
+                    if (!id) return;
+                    setIsClosing(true);
+                    setCloseError(null);
+                    try {
+                      await closeForm(id);
+                      reload();
+                    } catch (cause) {
+                      setCloseError(cause instanceof Error ? cause.message : 'Не удалось завершить сбор.');
+                    } finally {
+                      setIsClosing(false);
+                    }
+                  }}
+                >
+                  {isClosing ? 'Завершаем…' : 'Завершить сбор'}
+                </Button>
+              </div>
+              {closeError && <p role="alert" className="text-xs text-danger">{closeError}</p>}
             </div>
           )}
 
           {/* Вариант 3: Форма в статусе «Завершена» (Критерий 6) */}
           {isCompleted && (
-            <div className="bg-default-100 p-4 rounded-xl border border-default-200 text-xs text-default-600 flex items-center gap-2">
-              <span>🔒</span>
-              <span>Сбор ответов по этой форме завершён. Кнопка «Опубликовать» скрыта.</span>
+            <div className="bg-default-100 p-4 rounded-xl border border-default-200 text-xs text-default-600 flex flex-wrap items-center justify-between gap-3">
+              <span>Сбор ответов по этой форме завершён. Публичная ссылка больше не принимает ответы.</span>
+              <Button type="button" variant="secondary" size="sm" onPress={() => navigate(`/forms/${id}/report`)}>
+                Показать отчёт
+              </Button>
             </div>
           )}
         </Card.Content>

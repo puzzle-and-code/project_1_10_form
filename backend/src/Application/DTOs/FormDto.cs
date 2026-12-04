@@ -8,5 +8,6 @@ namespace FormBuilderWithAnalytics.src.Application.DTOs
         public string Status { get; set; } = string.Empty; // "Draft", "Published", "Deleted" и т.д.
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
+        public int? ResponsesCount { get; set; }
     }
 }

@@ -6,4 +6,5 @@ export { getFormsError, getFormsError as getCreateFormError } from './formsClien
 
 const client = createFormsClient(httpClient);
 
-export const { clearFormListChanges, getForms, createForm, getFormById, deleteForm, patchForm, createQuestion, publishForm, reorderQuestions } = client;
+export const { clearFormListChanges, getForms, createForm, getFormById, deleteForm, patchForm, createQuestion, publishForm, closeForm, getFormReport, reorderQuestions } = client;
+export type { FormReportResponse } from './formsClient';
