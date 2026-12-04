@@ -22,26 +22,42 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
     {
-        var existingUser = await _context.Users
-            .FirstOrDefaultAsync(u => u.email == dto.Email);
+        // Email хранится и ищется в нижнем регистре: User@Mail.com и user@mail.com — один адрес.
+        var email = NormalizeEmail(dto.Email);
 
-        if (existingUser != null)
+        if (await EmailExistsAsync(email))
         {
-            throw new InvalidOperationException("Пользователь с таким email уже зарегистрирован.");
+            throw new InvalidOperationException(EmailTakenMessage);
         }
 
         string passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
         var user = new User
         {
-            email = dto.Email,
+            email = email,
             password_hash = passwordHash,
             display_name = dto.DisplayName,
             created_at = DateTime.UtcNow
         };
 
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Два одинаковых запроса одновременно: проверку выше прошли оба, а
+            // уникальный индекс по email пропустил только один. Второй получает
+            // ту же понятную ошибку, а не технический отчёт.
+            _context.Entry(user).State = EntityState.Detached;
+            if (await EmailExistsAsync(email))
+            {
+                throw new InvalidOperationException(EmailTakenMessage);
+            }
+
+            throw;
+        }
 
         var accessToken = _jwtTokenService.GenerateAccessToken(user);
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
@@ -63,8 +79,11 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("Неверный email или пароль");
         }
 
+        // Регистр email при входе не важен: в базе адреса лежат в нижнем регистре.
+        var email = NormalizeEmail(dto.Email);
+
         var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.email == dto.Email);
+            .FirstOrDefaultAsync(u => u.email.ToLower() == email);
 
         if (user == null)
         {
@@ -159,6 +178,15 @@ public class AuthService : IAuthService
         _context.RefreshTokens.Add(entity);
         await _context.SaveChangesAsync();
     }
+
+    private const string EmailTakenMessage = "Пользователь с таким email уже зарегистрирован.";
+
+    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    // ToLower() в запросе нужен, чтобы находить и старые записи, сохранённые до
+    // нормализации с заглавными буквами.
+    private Task<bool> EmailExistsAsync(string normalizedEmail) =>
+        _context.Users.AnyAsync(u => u.email.ToLower() == normalizedEmail);
 
     private static string HashToken(string token)
     {
