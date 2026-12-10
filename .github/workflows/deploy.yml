@@ -1,0 +1,74 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: formbuilder-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API
+        run: |
+          docker build -t "formbuilder-api:${GITHUB_SHA}" -t formbuilder-api:local ./backend
+
+      - name: Build web
+        run: |
+          docker build --build-arg VITE_API_URL=/api \
+            -t "formbuilder-web:${GITHUB_SHA}" -t formbuilder-web:local \
+            ./frontend/react-app
+
+      - name: Save images
+        run: |
+          docker save \
+            "formbuilder-api:${GITHUB_SHA}" formbuilder-api:local \
+            "formbuilder-web:${GITHUB_SHA}" formbuilder-web:local \
+            | gzip > /tmp/formbuilder-images.tar.gz
+
+      - uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.SSH_KEY }}
+
+      - name: Trust host
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Sync compose files
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          rsync -az --exclude '.git/' --exclude '.env' --exclude 'node_modules/' --exclude 'dist/' \
+            ./ "${SSH_USER}@${SSH_HOST}:/opt/apps/formbuilder/"
+
+      - name: Load images and start
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          gzip -dc /tmp/formbuilder-images.tar.gz | ssh -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" docker load
+          ssh -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" \
+            "cd /opt/apps/formbuilder && IMAGE_TAG=${GITHUB_SHA} docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build"
+
+      - name: Smoke
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          ssh -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" 'set -e
+            curl -fsS http://127.0.0.1:81/api/health
+            echo
+            curl -fsS http://127.0.0.1/api/health
+            echo
+            ss -lnt | grep -E ":81|:80 "
+          '
