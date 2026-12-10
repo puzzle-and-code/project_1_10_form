@@ -1,5 +1,6 @@
-# Production stack: shares paper-prod Postgres (service name `db` on paper-prod_internal).
-# Copy .env.production.example to /opt/apps/formbuilder/.env (mode 600). Do not commit secrets.
+# Production stack. Postgres is the paper-prod `db` container, reached only
+# via the shared-postgres network (not paper-prod_internal).
+# Copy .env.production.example to /opt/apps/formbuilder/.env (mode 600).
 
 name: formbuilder-prod
 
@@ -18,7 +19,7 @@ services:
       Jwt__Issuer: ${JWT_ISSUER:-FormBuilderApi}
       Jwt__Audience: ${JWT_AUDIENCE:-FormBuilderClient}
     networks:
-      - paper_internal
+      - shared_postgres
 
   api:
     build:
@@ -43,7 +44,7 @@ services:
       retries: 12
       start_period: 25s
     networks:
-      - paper_internal
+      - shared_postgres
       - public
 
   web:
@@ -73,6 +74,7 @@ services:
         condition: service_healthy
     ports:
       - "81:80"
+      - "444:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -82,9 +84,9 @@ services:
 
 networks:
   public:
-  paper_internal:
+  shared_postgres:
     external: true
-    name: paper-prod_internal
+    name: shared-postgres
 
 volumes:
   caddy_data:
