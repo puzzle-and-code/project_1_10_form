@@ -56,8 +56,8 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          gzip -dc /tmp/formbuilder-images.tar.gz | ssh -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" docker load
-          ssh -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" \
+          gzip -dc /tmp/formbuilder-images.tar.gz | ssh -o BatchMode=yes -o PreferredAuthentications=publickey "${SSH_USER}@${SSH_HOST}" docker load
+          ssh -o BatchMode=yes -o PreferredAuthentications=publickey "${SSH_USER}@${SSH_HOST}" \
             "cd /opt/apps/formbuilder && IMAGE_TAG=${GITHUB_SHA} docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build"
 
       - name: Smoke
@@ -65,7 +65,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          ssh -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" 'set -e
+          ssh -o BatchMode=yes -o PreferredAuthentications=publickey "${SSH_USER}@${SSH_HOST}" 'set -e
             curl -fsS http://127.0.0.1:81/api/health
             echo
             curl -fsS http://127.0.0.1/api/health
