@@ -1,14 +1,14 @@
 # Production stack: shares paper-prod Postgres (service name `db` on paper-prod_internal).
-# Copy .env.production.example to /opt/apps/form/.env (mode 600). Do not commit secrets.
+# Copy .env.production.example to /opt/apps/formbuilder/.env (mode 600). Do not commit secrets.
 
-name: form-prod
+name: formbuilder-prod
 
 services:
   migrate:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: form-api:${IMAGE_TAG:-local}
+    image: formbuilder-api:${IMAGE_TAG:-local}
     restart: "no"
     command: ["dotnet", "FormBuilderWithAnalytics.dll", "--migrate-only"]
     environment:
@@ -24,7 +24,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: form-api:${IMAGE_TAG:-local}
+    image: formbuilder-api:${IMAGE_TAG:-local}
     restart: unless-stopped
     depends_on:
       migrate:
@@ -52,7 +52,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: /api
-    image: form-web:${IMAGE_TAG:-local}
+    image: formbuilder-web:${IMAGE_TAG:-local}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
