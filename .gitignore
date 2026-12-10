@@ -13,14 +13,3 @@ build/
 
 # Agents
 .cursor/
-
-# Local ops notes (not for GitHub)
-/plan.md
-/ports.md
-*.ops.md
-
-# Env
-.env
-.env.local
-*.env
-!.env.production.example
