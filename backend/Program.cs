@@ -4,7 +4,6 @@ using AuthService.Infrastructure.Persistence;
 using FormBuilderWithAnalytics.src.Application.Interfaces;
 using FormBuilderWithAnalytics.src.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -35,14 +34,6 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 builder.Services.AddControllers();
-
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
-        | ForwardedHeaders.XForwardedProto;
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
-});
 
 // Регистрация сервисов приложения
 builder.Services.AddScoped<IAuthService, FormBuilderWithAnalytics.src.Infrastructure.Services.AuthService>();
@@ -98,8 +89,6 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-var migrateOnly = args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase);
-
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -107,24 +96,20 @@ if (app.Environment.IsDevelopment())
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "FormBuilderWithAnalytics API v1");
     });
-}
 
-if (migrateOnly || app.Environment.IsDevelopment())
-{
     await ApplyDatabaseMigrationsAsync(app);
 }
 
-if (migrateOnly)
-{
-    return;
-}
+app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "FormBuilderWithAnalytics API v1");
+    });
 
-app.UseForwardedHeaders();
+    await ApplyDatabaseMigrationsAsync(app);
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseHttpsRedirection();
-}
+
+app.UseHttpsRedirection();
 
 // 2. Строгий порядок middleware: сначала аутентификация, затем авторизация
 app.UseAuthentication();
