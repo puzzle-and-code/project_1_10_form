@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { httpClient, refreshAccessToken, refreshClient, registerAuthFailureHandler } from '../src/api/httpClient.ts';
-import { logoutRequest } from '../src/api/auth.ts';
+import { logoutRequest, registerRequest } from '../src/api/auth.ts';
 import { tokenStore } from '../src/api/tokenStore.ts';
 import { DEV_ACCESS_TOKEN, DevSessionError } from '../src/api/devAccount.ts';
 
@@ -13,6 +13,33 @@ function response(config: InternalAxiosRequestConfig, status: number, data: unkn
 function unauthorized(config: InternalAxiosRequestConfig) {
   return new AxiosError('Unauthorized', undefined, config, undefined, response(config, 401));
 }
+
+test('registration starts a session from the register response', async () => {
+  const payload = { email: 'new@example.test', password: 'Example8', display_name: 'Тест' };
+  const user = { id: 'new-user', email: payload.email, displayName: payload.display_name };
+  refreshClient.defaults.adapter = async config => {
+    assert.equal(config.url, '/auth/register');
+    assert.equal(config.method, 'post');
+    assert.deepEqual(JSON.parse(config.data), payload);
+    return response(config, 200, { accessToken: 'registered', user });
+  };
+  const result = await registerRequest(payload);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data?.user, user);
+  assert.equal(tokenStore.get(), 'registered');
+  tokenStore.clear();
+});
+
+test('duplicate email shows only the public message and leaves the session empty', async () => {
+  const message = 'Этот email уже занят.';
+  refreshClient.defaults.adapter = async config => {
+    const data = { code: 'USER_ALREADY_EXISTS', message, detail: 'Internal exception', traceId: 'private' };
+    throw new AxiosError('Request failed', undefined, config, undefined, response(config, 400, data));
+  };
+  const result = await registerRequest({ email: 'taken@example.test', password: 'Example8', display_name: 'Тест' });
+  assert.deepEqual(result, { ok: false, error: message });
+  assert.equal(tokenStore.get(), null);
+});
 
 test('startup and concurrent 401 responses share refresh, including a late 401', async () => {
   tokenStore.set('expired');

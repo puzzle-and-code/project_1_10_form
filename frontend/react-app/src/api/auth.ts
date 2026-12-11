@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { demoSession } from './demoSession.ts';
 import { DEV_ACCESS_TOKEN } from './devAccount.ts';
 import { beginAuthTransition, refreshAccessToken, refreshClient } from './httpClient.ts';
@@ -14,6 +15,12 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface RegisterPayload extends LoginPayload {
+  display_name: string;
+}
+
+export const MIN_PASSWORD_LENGTH = 8;
+
 export interface AuthResponse {
   accessToken: string;
   user?: User;
@@ -25,21 +32,26 @@ export interface LoginResult {
   data?: AuthResponse;
 }
 
-/**
- * Выполняет вход в систему (POST /auth/login).
- * Бэкенд возвращает { accessToken, user } и устанавливает HttpOnly cookie с refreshToken.
- */
-export async function loginRequest(payload: LoginPayload): Promise<LoginResult> {
+async function requestSession(path: '/auth/login' | '/auth/register', payload: LoginPayload): Promise<AuthResponse | null> {
   const finish = await beginAuthTransition();
   try {
-    const { data } = await refreshClient.post<AuthResponse>('/auth/login', payload);
+    const { data } = await refreshClient.post<AuthResponse>(path, payload);
     if (typeof data?.accessToken !== 'string' || !data.accessToken.trim()) {
-      return { ok: false, error: 'Сервер не подтвердил вход.' };
+      return null;
     }
     demoSession.remember(false);
     if (tokenStore.get() === DEV_ACCESS_TOKEN) tokenStore.clear();
     tokenStore.set(data.accessToken);
-    return { ok: true, data };
+    return data;
+  } finally {
+    finish();
+  }
+}
+
+export async function loginRequest(payload: LoginPayload): Promise<LoginResult> {
+  try {
+    const data = await requestSession('/auth/login', payload);
+    return data ? { ok: true, data } : { ok: false, error: 'Сервер не подтвердил вход.' };
   } catch (error: any) {
     const serverMessage =
       error?.response?.data?.message ||
@@ -50,8 +62,24 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResult> 
       ok: false,
       error: serverMessage || 'Не удалось войти. Проверьте соединение с сервером.',
     };
-  } finally {
-    finish();
+  }
+}
+
+export async function registerRequest(payload: RegisterPayload): Promise<LoginResult> {
+  try {
+    const data = await requestSession('/auth/register', payload);
+    return data ? { ok: true, data } : { ok: false, error: 'Сервер не подтвердил регистрацию.' };
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 400) {
+      const body = error.response.data;
+      if (body?.code === 'USER_ALREADY_EXISTS') {
+        const message = typeof body.message === 'string' ? body.message.split(/[\r\n]/, 1)[0].trim() : '';
+        return { ok: false, error: message || 'Пользователь с таким email уже зарегистрирован.' };
+      }
+      const fieldError = Object.values(body?.errors ?? {}).flat().find(message => typeof message === 'string');
+      if (typeof fieldError === 'string') return { ok: false, error: fieldError };
+    }
+    return { ok: false, error: 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.' };
   }
 }
 
