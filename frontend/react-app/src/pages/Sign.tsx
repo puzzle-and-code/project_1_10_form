@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { isAxiosError } from 'axios'
-import { refreshClient } from '../api/httpClient'
+import { useAuth } from '../context'
 import {
   Button,
   FieldError,
   Input,
   Label,
-  Modal,
   TextField,
 } from '@heroui/react'
 
@@ -17,11 +15,17 @@ export default function SignPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
+  const { register } = useAuth()
   const navigate = useNavigate()
   const [submitted, setSubmitted] = useState(false)
-  const [isSuccessOpen, setIsSuccessOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [serverError, setServerError] = useState('')
+
+  const passwordError = !password ? 'Введите пароль'
+    : password.length < 8 || password.length > 72 ? 'Пароль должен содержать от 8 до 72 символов'
+    : /[\s\p{Script=Cyrillic}]/u.test(password) ? 'Пароль не должен содержать пробелы или кириллицу'
+    : !/\p{L}/u.test(password) || !/[0-9]/.test(password) ? 'Добавьте в пароль хотя бы одну букву и одну цифру'
+    : ''
 
   // Проверяем текущие значения полей.
   const errors = {
@@ -31,11 +35,7 @@ export default function SignPage() {
         ? 'Введите корректный email'
         : '',
 
-    password: !password
-      ? 'Введите пароль'
-      : password.length < 8
-        ? 'Пароль должен содержать минимум 8 символов'
-        : '',
+    password: passwordError,
 
     confirmPassword: !confirmPassword
       ? 'Повторите пароль'
@@ -53,18 +53,13 @@ export default function SignPage() {
     setPending(true)
     try {
       const trimmedEmail = email.trim()
-      await refreshClient.post('/auth/register', {
-        email: trimmedEmail,
+      const result = await register({
+        email: trimmedEmail.toLowerCase(),
         password,
         display_name: trimmedEmail.split('@')[0] || 'Пользователь',
       })
-      setIsSuccessOpen(true)
-    } catch (error) {
-      const data = isAxiosError(error) ? error.response?.data : null
-      const fieldErrors = data?.errors && typeof data.errors === 'object'
-        ? Object.values(data.errors).flat().filter((item: unknown) => typeof item === 'string')
-        : []
-      setServerError(data?.message || fieldErrors[0] || 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.')
+      if (result.ok) navigate('/forms', { replace: true })
+      else setServerError(result.error ?? 'Не удалось зарегистрироваться.')
     } finally {
       setPending(false)
     }
@@ -150,28 +145,6 @@ export default function SignPage() {
         </Link>
       </p>
 
-      <Modal.Backdrop
-        isOpen={isSuccessOpen}
-        onOpenChange={setIsSuccessOpen}
-      >
-        <Modal.Container size="sm" placement="center">
-          <Modal.Dialog>
-            <Modal.CloseTrigger aria-label="Закрыть окно" />
-            <Modal.Header>
-              <Modal.Heading>Вы зарегистрировались</Modal.Heading>
-            </Modal.Header>
-            <Modal.Footer>
-              <Button
-                type="button"
-                autoFocus
-                onPress={() => navigate('/login')}
-              >
-                Войти
-              </Button>
-            </Modal.Footer>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
     </section>
   )
 }
