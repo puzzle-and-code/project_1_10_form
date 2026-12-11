@@ -75,7 +75,8 @@ export function parseForms(value: unknown): FormDto[] {
   return forms;
 }
 export function parseCreatedForm(value: unknown, payload: CreateFormPayload): FormDto {
-  const id = identifier(record(value).formId);
+  const item = record(value);
+  const id = identifier(item.id ?? item.formId);
   return { id, title: payload.title.trim(), description: payload.description.trim(), status: 'draft', responsesCount: null, updatedAt: null };
 }
 export function mergeCreatedForms(serverForms: FormDto[], createdForms: FormDto[]): FormDto[] {

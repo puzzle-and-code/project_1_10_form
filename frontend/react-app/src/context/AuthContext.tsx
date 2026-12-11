@@ -4,11 +4,12 @@ import React, {
   useState,
 } from 'react';
 import {
-  type AuthResponse,
   type LoginPayload,
   type LoginResult,
+  type RegisterPayload,
   type User,
   loginRequest,
+  registerRequest,
   logoutRequest,
   refreshRequest,
 } from '../api/auth';
@@ -85,20 +86,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [clearAuthState]);
 
-  /**
-   * Логин: сохраняет токен в памяти и обновляет данные пользователя
-   */
+  const acceptSession = useCallback((result: LoginResult, email: string) => {
+    if (result.ok && result.data) {
+      clearFormListChanges();
+      setUser(result.data.user ?? { email });
+    }
+    return result;
+  }, []);
+
   const login = useCallback(
-    async (payload: LoginPayload): Promise<LoginResult> => {
-      const result = await loginRequest(payload);
-      if (result.ok && result.data) {
-        clearFormListChanges();
-        const authData: AuthResponse = result.data;
-        setUser(authData.user ?? { email: payload.email });
-      }
-      return result;
-    },
-    [],
+    async (payload: LoginPayload) => acceptSession(await loginRequest(payload), payload.email),
+    [acceptSession],
+  );
+  const register = useCallback(
+    async (payload: RegisterPayload) => acceptSession(await registerRequest(payload), payload.email),
+    [acceptSession],
   );
 
   /**
@@ -120,6 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isAuthenticated: Boolean(user && tokenStore.get()),
     isLoading,
     login,
+    register,
     logout,
     refreshSession,
   };

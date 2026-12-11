@@ -1,25 +1,25 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { isAxiosError } from 'axios'
-import { refreshClient } from '../api/httpClient'
+import { MIN_PASSWORD_LENGTH } from '../api/auth'
+import { useAuth } from '../context'
 import {
   Button,
   FieldError,
   Input,
   Label,
-  Modal,
   TextField,
 } from '@heroui/react'
 
 export default function SignPage() {
   const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
   const navigate = useNavigate()
+  const { register, isLoading } = useAuth()
   const [submitted, setSubmitted] = useState(false)
-  const [isSuccessOpen, setIsSuccessOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [serverError, setServerError] = useState('')
 
@@ -31,10 +31,12 @@ export default function SignPage() {
         ? 'Введите корректный email'
         : '',
 
+    name: !name.trim() ? 'Введите имя' : '',
+
     password: !password
       ? 'Введите пароль'
-      : password.length < 8
-        ? 'Пароль должен содержать минимум 8 символов'
+      : password.length < MIN_PASSWORD_LENGTH
+        ? `Пароль должен содержать минимум ${MIN_PASSWORD_LENGTH} символов`
         : '',
 
     confirmPassword: !confirmPassword
@@ -48,23 +50,17 @@ export default function SignPage() {
     event.preventDefault()
     setSubmitted(true)
     setServerError('')
-    if (Object.values(errors).some(Boolean) || pending) return
+    if (Object.values(errors).some(Boolean) || pending || isLoading) return
 
     setPending(true)
     try {
-      const trimmedEmail = email.trim()
-      await refreshClient.post('/auth/register', {
-        email: trimmedEmail,
+      const result = await register({
+        email: email.trim(),
         password,
-        display_name: trimmedEmail.split('@')[0] || 'Пользователь',
+        display_name: name.trim(),
       })
-      setIsSuccessOpen(true)
-    } catch (error) {
-      const data = isAxiosError(error) ? error.response?.data : null
-      const fieldErrors = data?.errors && typeof data.errors === 'object'
-        ? Object.values(data.errors).flat().filter((item: unknown) => typeof item === 'string')
-        : []
-      setServerError(data?.message || fieldErrors[0] || 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.')
+      if (result.ok) navigate('/forms', { replace: true })
+      else setServerError(result.error ?? 'Не удалось зарегистрироваться.')
     } finally {
       setPending(false)
     }
@@ -77,7 +73,7 @@ export default function SignPage() {
       </h1>
 
       <p className="mb-6 text-sm">
-        Введите email и придумайте пароль.
+        Введите email, имя и придумайте пароль.
       </p>
 
       <form
@@ -103,6 +99,18 @@ export default function SignPage() {
         </TextField>
 
         <TextField
+          value={name}
+          onChange={setName}
+          isRequired
+          validationBehavior="aria"
+          isInvalid={submitted && Boolean(errors.name)}
+        >
+          <Label>Имя</Label>
+          <Input name="display_name" autoComplete="name" maxLength={100} />
+          <FieldError>{errors.name}</FieldError>
+        </TextField>
+
+        <TextField
           value={password}
           onChange={setPassword}
           isRequired
@@ -114,7 +122,7 @@ export default function SignPage() {
             name="password"
             type="password"
             autoComplete="new-password"
-            placeholder="Минимум 8 символов"
+            placeholder={`Минимум ${MIN_PASSWORD_LENGTH} символов`}
           />
           <FieldError>{errors.password}</FieldError>
         </TextField>
@@ -138,7 +146,7 @@ export default function SignPage() {
 
         {serverError && <p role="alert" className="text-sm text-danger">{serverError}</p>}
 
-        <Button type="submit" className="w-full" isDisabled={pending}>
+        <Button type="submit" className="w-full" isDisabled={pending || isLoading}>
           {pending ? 'Регистрируем…' : 'Зарегистрироваться'}
         </Button>
       </form>
@@ -150,28 +158,6 @@ export default function SignPage() {
         </Link>
       </p>
 
-      <Modal.Backdrop
-        isOpen={isSuccessOpen}
-        onOpenChange={setIsSuccessOpen}
-      >
-        <Modal.Container size="sm" placement="center">
-          <Modal.Dialog>
-            <Modal.CloseTrigger aria-label="Закрыть окно" />
-            <Modal.Header>
-              <Modal.Heading>Вы зарегистрировались</Modal.Heading>
-            </Modal.Header>
-            <Modal.Footer>
-              <Button
-                type="button"
-                autoFocus
-                onPress={() => navigate('/login')}
-              >
-                Войти
-              </Button>
-            </Modal.Footer>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
     </section>
   )
 }
