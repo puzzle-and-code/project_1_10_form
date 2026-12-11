@@ -99,6 +99,18 @@ export function createFormsClient(http: AxiosInstance) {
       const { data } = await http.post<unknown>(`/forms/${encodeURIComponent(id)}/close`, {}, { timeout: 15000 });
       return parseForm(data);
     }),
+    downloadFormReport: (id: string) => request(async () => {
+      const excelType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      const { data } = await http.get<Blob>(`/forms/${encodeURIComponent(id)}/responses.xlsx`, {
+        responseType: 'blob',
+        headers: { Accept: excelType },
+        timeout: 15000,
+      });
+      if (!(data instanceof Blob) || !data.size || ![excelType, 'application/octet-stream'].includes(data.type)) {
+        throw new FormsError('Сервер не вернул файл Excel.');
+      }
+      return data;
+    }),
     getFormReport: (id: string) => request(async () => {
       const { data } = await http.get<unknown>(`/forms/${encodeURIComponent(id)}/responses`, { timeout: 15000 });
       if (!Array.isArray(data)) throw new FormsError('Не удалось прочитать ответы.');
