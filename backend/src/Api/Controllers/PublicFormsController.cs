@@ -22,10 +22,10 @@ public class PublicFormsController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id)
     {
-        var unavailable = await Unavailable(id);
-        if (unavailable != null)
+        var status = await _formsService.GetFormStatusAsync(id);
+        if (status == null || !string.Equals(status, FormStatuses.Published, StringComparison.OrdinalIgnoreCase))
         {
-            return unavailable;
+            return NotFound(new { message = "Форма не найдена или ещё не опубликована." });
         }
 
         var form = await _formsService.GetPublicFormAsync(id);
@@ -47,19 +47,33 @@ public class PublicFormsController : ControllerBase
     [HttpPost("{id:guid}/responses")]
     public async Task<IActionResult> Submit(Guid id, [FromBody] GuestSubmissionDto? body)
     {
-        var unavailable = await Unavailable(id);
-        if (unavailable != null)
+        var status = await _formsService.GetFormStatusAsync(id);
+        if (status == null)
         {
-            return unavailable;
+            return NotFound(new { message = "Форма не найдена." });
+        }
+
+        if (string.Equals(status, FormStatuses.Closed, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "Сбор ответов по этой форме завершён." });
+        }
+
+        if (!string.Equals(status, FormStatuses.Published, StringComparison.OrdinalIgnoreCase))
+        {
+            return NotFound(new { message = "Форма не найдена или ещё не опубликована." });
         }
 
         var name = body?.RespondentName?.Trim();
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 200)
+        if (!string.IsNullOrEmpty(name) && name.Length > 200)
         {
-            return BadRequest(new { message = "Укажите ФИО респондента, до 200 символов." });
+            return BadRequest(new { message = "ФИО респондента не должно превышать 200 символов." });
         }
 
-        var result = await _formsService.SubmitResponseAsync(id, MapAnswers(body?.Answers), name);
+        var result = await _formsService.SubmitResponseAsync(
+            id,
+            MapAnswers(body?.Answers),
+            string.IsNullOrEmpty(name) ? null : name);
+
         if (result.IsNotFound)
         {
             return NotFound(new { message = result.ErrorMessage });
@@ -70,28 +84,7 @@ public class PublicFormsController : ControllerBase
             return BadRequest(new { message = result.ErrorMessage });
         }
 
-        return Ok(result.Data);
-    }
-
-    private async Task<IActionResult?> Unavailable(Guid id)
-    {
-        var status = await _formsService.GetFormStatusAsync(id);
-        if (status == null)
-        {
-            return NotFound(new { message = "Форма не найдена или ещё не опубликована." });
-        }
-
-        if (string.Equals(status, FormStatuses.Closed, StringComparison.OrdinalIgnoreCase))
-        {
-            return StatusCode(StatusCodes.Status410Gone, new { message = "Сбор ответов по этой форме завершён." });
-        }
-
-        if (!string.Equals(status, FormStatuses.Published, StringComparison.OrdinalIgnoreCase))
-        {
-            return NotFound(new { message = "Форма не найдена или ещё не опубликована." });
-        }
-
-        return null;
+        return StatusCode(StatusCodes.Status201Created, result.Data);
     }
 
     private static List<SubmitAnswerItemDto> MapAnswers(List<GuestAnswerDto>? answers)

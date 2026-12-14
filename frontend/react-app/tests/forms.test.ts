@@ -118,3 +118,21 @@ test('deleting a real form sends DELETE for the encoded ID and reports server fa
   failure = true;
   await assert.rejects(client.deleteForm('form/id'), error => error instanceof FormsError && error.status === 403);
 });
+
+test('Excel export uses the binary endpoint and rejects an unexpected success response', async () => {
+  const excelType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const workbook = new Blob(['workbook'], { type: excelType });
+  let body = workbook;
+  const http = axios.create({ adapter: async config => {
+    assert.equal(config.url, '/forms/form%2Fid/responses.xlsx');
+    assert.equal(config.method, 'get');
+    assert.equal(config.responseType, 'blob');
+    assert.equal(config.headers.get('Accept'), excelType);
+    return { data: body, status: 200, statusText: '', headers: {}, config };
+  } });
+  const client = createFormsClient(http);
+  assert.equal(await client.downloadFormReport('form/id'), workbook);
+
+  body = new Blob(['<html>'], { type: 'text/html' });
+  await assert.rejects(client.downloadFormReport('form/id'), /Сервер не вернул файл Excel/);
+});

@@ -23,6 +23,13 @@ export default function SignPage() {
   const [pending, setPending] = useState(false)
   const [serverError, setServerError] = useState('')
 
+  const passwordError = !password ? 'Введите пароль'
+    : password.length < MIN_PASSWORD_LENGTH ? `Пароль должен содержать минимум ${MIN_PASSWORD_LENGTH} символов`
+    : password.length > 72 ? 'Пароль должен содержать не больше 72 символов'
+    : /[\s\p{Script=Cyrillic}]/u.test(password) ? 'Пароль не должен содержать пробелы или кириллицу'
+    : !/\p{L}/u.test(password) || !/[0-9]/.test(password) ? 'Добавьте в пароль хотя бы одну букву и одну цифру'
+    : ''
+
   // Проверяем текущие значения полей.
   const errors = {
     email: !email.trim()
@@ -33,11 +40,7 @@ export default function SignPage() {
 
     name: !name.trim() ? 'Введите имя' : '',
 
-    password: !password
-      ? 'Введите пароль'
-      : password.length < MIN_PASSWORD_LENGTH
-        ? `Пароль должен содержать минимум ${MIN_PASSWORD_LENGTH} символов`
-        : '',
+    password: passwordError,
 
     confirmPassword: !confirmPassword
       ? 'Повторите пароль'
@@ -55,7 +58,7 @@ export default function SignPage() {
     setPending(true)
     try {
       const result = await register({
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password,
         display_name: name.trim(),
       })

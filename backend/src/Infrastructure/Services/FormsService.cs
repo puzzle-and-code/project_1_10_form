@@ -305,16 +305,24 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
         {
             var form = await _context.Forms
                 .AsNoTracking()
-                .Where(f => f.Id == formId
-                            && f.DeletedAt == null
-                            && f.Status == FormStatuses.Published)
+                .Where(f => f.Id == formId && f.DeletedAt == null)
                 .Include(f => f.Questions.Where(q => q.DeletedAt == null))
                     .ThenInclude(q => q.Options.Where(o => o.DeletedAt == null))
                 .FirstOrDefaultAsync();
 
             if (form == null)
             {
-                return new SubmitResponseResult(null, "Форма недоступна или не найдена.", IsNotFound: true);
+                return new SubmitResponseResult(null, "Форма не найдена.", IsNotFound: true);
+            }
+
+            if (string.Equals(form.Status, FormStatuses.Closed, StringComparison.OrdinalIgnoreCase))
+            {
+                return new SubmitResponseResult(null, "Сбор ответов по этой форме завершён.", IsBadRequest: true);
+            }
+
+            if (!string.Equals(form.Status, FormStatuses.Published, StringComparison.OrdinalIgnoreCase))
+            {
+                return new SubmitResponseResult(null, "Форма недоступна для заполнения.", IsNotFound: true);
             }
 
             if (answers == null)
@@ -347,7 +355,7 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
             var responseId = Guid.NewGuid();
             var submittedAt = DateTime.UtcNow;
 
-            foreach (var question in form.Questions)
+            foreach (var question in form.Questions.OrderBy(q => q.SortOrder))
             {
                 answersByQuestion.TryGetValue(question.Id, out var submittedItems);
                 var validOptions = question.Options.ToDictionary(o => o.Id);
@@ -407,6 +415,27 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
                             }
 
                             var first = submittedItems?.FirstOrDefault();
+
+                            // Если в числовой вопрос передана нецелая строка (например, "abc" или "3.14")
+                            if (first?.ValueText != null)
+                            {
+                                if (!int.TryParse(first.ValueText.Trim(), out var parsedFromText))
+                                {
+                                    return new SubmitResponseResult(
+                                        null,
+                                        $"Для числового вопроса '{question.Text}' ожидается целое число.",
+                                        IsBadRequest: true);
+                                }
+
+                                answersToInsert.Add(new Answer
+                                {
+                                    ResponseId = responseId,
+                                    QuestionId = question.Id,
+                                    ValueNumber = parsedFromText
+                                });
+                                break;
+                            }
+
                             if (first?.ValueNumber == null || first.ValueNumber.Value.ValueKind == JsonValueKind.Null)
                             {
                                 if (question.IsRequired)
@@ -420,29 +449,20 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
                             }
 
                             var el = first.ValueNumber.Value;
-                            if (el.ValueKind != JsonValueKind.Number)
+                            if (el.ValueKind != JsonValueKind.Number || !el.TryGetInt32(out var numValue))
                             {
                                 return new SubmitResponseResult(
                                     null,
-                                    $"Некорректное число для вопроса '{question.Text}'.",
+                                    $"Некорректное целое число для вопроса '{question.Text}'.",
                                     IsBadRequest: true);
                             }
 
-                            var numericAnswer = new Answer
+                            answersToInsert.Add(new Answer
                             {
                                 ResponseId = responseId,
-                                QuestionId = question.Id
-                            };
-                            if (el.TryGetInt32(out var numValue))
-                            {
-                                numericAnswer.ValueNumber = numValue;
-                            }
-                            else
-                            {
-                                numericAnswer.ValueText = el.GetRawText();
-                            }
-
-                            answersToInsert.Add(numericAnswer);
+                                QuestionId = question.Id,
+                                ValueNumber = numValue
+                            });
                             break;
                         }
 
