@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { MIN_PASSWORD_LENGTH } from '../api/auth'
 import { useAuth } from '../context'
 import {
   Button,
@@ -12,17 +13,19 @@ import {
 
 export default function SignPage() {
   const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
-  const { register } = useAuth()
   const navigate = useNavigate()
+  const { register, isLoading } = useAuth()
   const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [serverError, setServerError] = useState('')
 
   const passwordError = !password ? 'Введите пароль'
-    : password.length < 8 || password.length > 72 ? 'Пароль должен содержать от 8 до 72 символов'
+    : password.length < MIN_PASSWORD_LENGTH ? `Пароль должен содержать минимум ${MIN_PASSWORD_LENGTH} символов`
+    : password.length > 72 ? 'Пароль должен содержать не больше 72 символов'
     : /[\s\p{Script=Cyrillic}]/u.test(password) ? 'Пароль не должен содержать пробелы или кириллицу'
     : !/\p{L}/u.test(password) || !/[0-9]/.test(password) ? 'Добавьте в пароль хотя бы одну букву и одну цифру'
     : ''
@@ -34,6 +37,8 @@ export default function SignPage() {
       : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
         ? 'Введите корректный email'
         : '',
+
+    name: !name.trim() ? 'Введите имя' : '',
 
     password: passwordError,
 
@@ -48,15 +53,14 @@ export default function SignPage() {
     event.preventDefault()
     setSubmitted(true)
     setServerError('')
-    if (Object.values(errors).some(Boolean) || pending) return
+    if (Object.values(errors).some(Boolean) || pending || isLoading) return
 
     setPending(true)
     try {
-      const trimmedEmail = email.trim()
       const result = await register({
-        email: trimmedEmail.toLowerCase(),
+        email: email.trim().toLowerCase(),
         password,
-        display_name: trimmedEmail.split('@')[0] || 'Пользователь',
+        display_name: name.trim(),
       })
       if (result.ok) navigate('/forms', { replace: true })
       else setServerError(result.error ?? 'Не удалось зарегистрироваться.')
@@ -72,7 +76,7 @@ export default function SignPage() {
       </h1>
 
       <p className="mb-6 text-sm">
-        Введите email и придумайте пароль.
+        Введите email, имя и придумайте пароль.
       </p>
 
       <form
@@ -98,6 +102,18 @@ export default function SignPage() {
         </TextField>
 
         <TextField
+          value={name}
+          onChange={setName}
+          isRequired
+          validationBehavior="aria"
+          isInvalid={submitted && Boolean(errors.name)}
+        >
+          <Label>Имя</Label>
+          <Input name="display_name" autoComplete="name" maxLength={100} />
+          <FieldError>{errors.name}</FieldError>
+        </TextField>
+
+        <TextField
           value={password}
           onChange={setPassword}
           isRequired
@@ -109,7 +125,7 @@ export default function SignPage() {
             name="password"
             type="password"
             autoComplete="new-password"
-            placeholder="Минимум 8 символов"
+            placeholder={`Минимум ${MIN_PASSWORD_LENGTH} символов`}
           />
           <FieldError>{errors.password}</FieldError>
         </TextField>
@@ -133,7 +149,7 @@ export default function SignPage() {
 
         {serverError && <p role="alert" className="text-sm text-danger">{serverError}</p>}
 
-        <Button type="submit" className="w-full" isDisabled={pending}>
+        <Button type="submit" className="w-full" isDisabled={pending || isLoading}>
           {pending ? 'Регистрируем…' : 'Зарегистрироваться'}
         </Button>
       </form>
