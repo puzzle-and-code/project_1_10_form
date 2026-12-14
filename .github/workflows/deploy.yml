@@ -58,9 +58,12 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          gzip -dc /tmp/formbuilder-images.tar.gz | ssh -o BatchMode=yes -o PreferredAuthentications=publickey "${SSH_USER}@${SSH_HOST}" docker load
-          ssh -o BatchMode=yes -o PreferredAuthentications=publickey "${SSH_USER}@${SSH_HOST}" \
-            "cd /opt/apps/formbuilder && IMAGE_TAG=${GITHUB_SHA} docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build"
+          ssh_opts=(-o BatchMode=yes -o PreferredAuthentications=publickey -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          ssh "${ssh_opts[@]}" "${SSH_USER}@${SSH_HOST}" "docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^formbuilder-(api|web):' | grep -v ':local$' | xargs -r docker rmi || true"
+          rsync -az /tmp/formbuilder-images.tar.gz "${SSH_USER}@${SSH_HOST}:/tmp/formbuilder-images.tar.gz"
+          timeout 8m ssh "${ssh_opts[@]}" "${SSH_USER}@${SSH_HOST}" 'gzip -dc /tmp/formbuilder-images.tar.gz | docker load -q && rm -f /tmp/formbuilder-images.tar.gz'
+          ssh "${ssh_opts[@]}" "${SSH_USER}@${SSH_HOST}" \
+            "cd /opt/apps/formbuilder && IMAGE_TAG=${GITHUB_SHA} docker compose -f docker-compose.prod.yml --env-file .env up -d --no-build && docker image prune -f"
 
       - name: Smoke
         env:
