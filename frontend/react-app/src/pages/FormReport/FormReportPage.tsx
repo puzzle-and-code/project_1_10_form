@@ -16,7 +16,7 @@ function FormReport({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const canDownload = form?.status === 'published' || form?.status === 'closed';
+  const canDownload = form?.status === 'closed';
 
   async function handleDownload() {
     if (isDownloading) return;
@@ -68,7 +68,7 @@ function FormReport({ id }: { id: string }) {
           <Button variant="secondary" onPress={() => history.back()}>Назад к форме</Button>
           {canDownload && (
             <Button isPending={isDownloading} onPress={handleDownload}>
-              {isDownloading ? 'Скачиваем…' : 'Скачать Excel'}
+              {isDownloading ? 'Выгружаем…' : 'Выгрузить ответы'}
             </Button>
           )}
         </div>

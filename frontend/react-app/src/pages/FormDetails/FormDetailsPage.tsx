@@ -14,7 +14,7 @@ import {
   TextArea,
   TextField,
 } from '@heroui/react';
-import { closeForm } from '../../api/forms';
+import { closeForm, downloadFormReport, getFormsError } from '../../api/forms';
 import { FormQuestions } from './FormQuestions';
 import { useFormDetails } from './useFormDetails';
 
@@ -27,6 +27,8 @@ function FormDetails() {
   const navigate = useNavigate();
   const [isClosing, setIsClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const {
     id,
     form,
@@ -168,6 +170,30 @@ function FormDetails() {
         </Card>
       </section>
     );
+  }
+
+  async function handleExport() {
+    if (!id || isExporting) return;
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const file = await downloadFormReport(id);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `form-${id}-responses.xlsx`;
+      document.body.append(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch (cause) {
+      setExportError(getFormsError(cause));
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -395,11 +421,19 @@ function FormDetails() {
 
           {/* Вариант 3: Форма в статусе «Завершена» (Критерий 6) */}
           {isCompleted && (
-            <div className="bg-default-100 p-4 rounded-xl border border-default-200 text-xs text-default-600 flex flex-wrap items-center justify-between gap-3">
-              <span>Сбор ответов по этой форме завершён. Публичная ссылка больше не принимает ответы.</span>
-              <Button type="button" variant="secondary" size="sm" onPress={() => navigate(`/forms/${id}/report`)}>
-                Показать отчёт
-              </Button>
+            <div className="bg-default-100 p-4 rounded-xl border border-default-200 text-xs text-default-600 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>Сбор ответов по этой форме завершён. Публичная ссылка больше не принимает ответы.</span>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="secondary" size="sm" onPress={() => navigate(`/forms/${id}/report`)}>
+                    Показать отчёт
+                  </Button>
+                  <Button id="export-responses-button" type="button" variant="primary" size="sm" isDisabled={isExporting || !id} onPress={handleExport}>
+                    {isExporting ? 'Выгружаем…' : 'Выгрузить ответы'}
+                  </Button>
+                </div>
+              </div>
+              {exportError && <p role="alert" className="text-xs text-danger">{exportError}</p>}
             </div>
           )}
         </Card.Content>

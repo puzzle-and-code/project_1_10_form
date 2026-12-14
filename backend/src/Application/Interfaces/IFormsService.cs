@@ -15,10 +15,17 @@ namespace FormBuilderWithAnalytics.src.Application.Interfaces
         Task<string?> GetFormStatusAsync(Guid formId);
         Task<IReadOnlyList<FormResponseReportDto>?> GetResponsesAsync(Guid formId, Guid ownerId);
         Task<SubmitResponseResult> SubmitResponseAsync(Guid formId, List<SubmitAnswerItemDto>? answers, string? respondentName = null);
+        Task<ExportResponsesResult> ExportResponsesExcelAsync(Guid formId, Guid ownerId);
     }
 
     public record SubmitResponseResult(
         CreateResponseResultDto? Data,
+        string? ErrorMessage,
+        bool IsNotFound = false,
+        bool IsBadRequest = false);
+
+    public record ExportResponsesResult(
+        byte[]? Content,
         string? ErrorMessage,
         bool IsNotFound = false,
         bool IsBadRequest = false);
