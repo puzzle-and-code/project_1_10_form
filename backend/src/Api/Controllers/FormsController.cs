@@ -130,6 +130,42 @@ public class FormsController : ControllerBase
         return Ok(report);
     }
 
+    /// <summary>
+    /// Выгружает ответы завершённой формы в файл .xlsx. Файл содержит ответы только этой формы.
+    /// </summary>
+    /// <remarks>
+    /// Доступно только владельцу формы в статусе closed. Если ответов нет,
+    /// скачивается файл только с заголовками колонок.
+    /// </remarks>
+    [HttpGet("{id:guid}/responses.xlsx")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ExportResponsesExcel(Guid id)
+    {
+        if (!TryGetOwnerId(out var ownerId, out var unauthorized))
+        {
+            return unauthorized!;
+        }
+
+        var result = await _formsService.ExportResponsesExcelAsync(id, ownerId);
+        if (result.IsNotFound)
+        {
+            return NotFound(new { message = result.ErrorMessage });
+        }
+
+        if (result.IsBadRequest || result.Content == null)
+        {
+            return BadRequest(new { message = result.ErrorMessage ?? "Не удалось сформировать файл." });
+        }
+
+        return File(
+            result.Content,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"form-{id}-responses.xlsx");
+    }
+
     private bool TryGetOwnerId(out Guid ownerId, out IActionResult? unauthorized)
     {
         ownerId = Guid.Empty;

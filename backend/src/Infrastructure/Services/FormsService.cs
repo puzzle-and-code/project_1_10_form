@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using AuthService.Infrastructure.Persistence;
+using ClosedXML.Excel;
 using FormBuilderWithAnalytics.src.Application.DTOs;
 using FormBuilderWithAnalytics.src.Application.Interfaces;
 using FormBuilderWithAnalytics.src.Domain.Models;
@@ -171,6 +172,88 @@ namespace FormBuilderWithAnalytics.src.Infrastructure.Services
                     .OrderBy(answer => answer.SortOrder)
                     .ToList()
             }).ToList();
+        }
+
+        public async Task<ExportResponsesResult> ExportResponsesExcelAsync(Guid formId, Guid ownerId)
+        {
+            var form = await _context.Forms
+                .AsNoTracking()
+                .Where(f => f.Id == formId && f.OwnerId == ownerId && f.DeletedAt == null)
+                .Include(f => f.Questions.Where(q => q.DeletedAt == null))
+                .FirstOrDefaultAsync();
+
+            if (form == null)
+            {
+                return new ExportResponsesResult(null, "Форма не найдена.", IsNotFound: true);
+            }
+
+            if (!string.Equals(form.Status, FormStatuses.Closed, StringComparison.OrdinalIgnoreCase))
+            {
+                return new ExportResponsesResult(
+                    null,
+                    "Выгрузка ответов доступна только для завершённой формы (статус closed).",
+                    IsBadRequest: true);
+            }
+
+            var orderedQuestions = form.Questions
+                .OrderBy(q => q.SortOrder)
+                .ToList();
+
+            var responses = await _context.Responses
+                .AsNoTracking()
+                .Where(r => r.FormId == formId)
+                .Include(r => r.Answers)
+                    .ThenInclude(a => a.Question)
+                .Include(r => r.Answers)
+                    .ThenInclude(a => a.Option)
+                .OrderBy(r => r.SubmittedAt)
+                .ToListAsync();
+
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Responses");
+
+            worksheet.Cell(1, 1).Value = "ResponseId";
+            worksheet.Cell(1, 2).Value = "RespondentName";
+            worksheet.Cell(1, 3).Value = "SubmittedAt";
+
+            for (var i = 0; i < orderedQuestions.Count; i++)
+            {
+                worksheet.Cell(1, 4 + i).Value = orderedQuestions[i].Text;
+            }
+
+            for (var rowIndex = 0; rowIndex < responses.Count; rowIndex++)
+            {
+                var response = responses[rowIndex];
+                var excelRow = rowIndex + 2;
+
+                worksheet.Cell(excelRow, 1).Value = response.Id.ToString();
+                worksheet.Cell(excelRow, 2).Value = response.RespondentName ?? string.Empty;
+                worksheet.Cell(excelRow, 3).Value = response.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss 'UTC'");
+
+                var answersByQuestion = response.Answers
+                    .GroupBy(a => a.QuestionId)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => string.Join(", ", g
+                            .Select(a => a.Option?.Text
+                                      ?? a.ValueText
+                                      ?? a.ValueNumber?.ToString()
+                                      ?? string.Empty)
+                            .Where(v => v.Length > 0)));
+
+                for (var qIndex = 0; qIndex < orderedQuestions.Count; qIndex++)
+                {
+                    var questionId = orderedQuestions[qIndex].Id;
+                    answersByQuestion.TryGetValue(questionId, out var cellValue);
+                    worksheet.Cell(excelRow, 4 + qIndex).Value = cellValue ?? string.Empty;
+                }
+            }
+
+            worksheet.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return new ExportResponsesResult(stream.ToArray(), null);
         }
 
         private Task<Form?> OwnedForm(Guid formId, Guid ownerId)
