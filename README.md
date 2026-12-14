@@ -32,7 +32,11 @@ API(Swagger): [http://localhost:8080/swagger/index.html](http://localhost:8080/s
 
 WEB: [http://localhost:5173/](http://localhost:5173/)
 
+### Production
 
+- URL: http://forms.it-legko.ru
+- Deploy directory: `/opt/apps/formbuilder`
+- IP fallback: http://89.108.78.228:81
 
 ### Минимальные версии для запуска:
 .NET SDK - 8.0.0 \
