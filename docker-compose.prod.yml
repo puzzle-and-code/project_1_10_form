@@ -44,8 +44,11 @@ services:
       retries: 12
       start_period: 25s
     networks:
-      - shared_postgres
-      - public
+      shared_postgres:
+      public:
+      edge:
+        aliases:
+          - form-api
 
   web:
     build:
@@ -62,7 +65,10 @@ services:
       retries: 6
       start_period: 5s
     networks:
-      - public
+      public:
+      edge:
+        aliases:
+          - form-web
 
   proxy:
     image: caddy:2.9-alpine
@@ -87,6 +93,9 @@ networks:
   shared_postgres:
     external: true
     name: shared-postgres
+  edge:
+    external: true
+    name: edge
 
 volumes:
   caddy_data:
