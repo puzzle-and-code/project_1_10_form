@@ -19,6 +19,8 @@ export interface RegisterPayload extends LoginPayload {
   display_name: string;
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
 export interface AuthResponse {
   accessToken: string;
   user?: User;
@@ -72,14 +74,17 @@ export async function registerRequest(payload: RegisterPayload): Promise<LoginRe
     }
     return { ok: true, data };
   } catch (error) {
-    const data = isAxiosError(error) ? error.response?.data : null;
+    const data = isAxiosError(error) && error.response?.status === 400 ? error.response.data : null;
     const fieldErrors = data?.errors && typeof data.errors === 'object'
       ? Object.values(data.errors).flat()
       : [];
     const message = [data?.message, ...fieldErrors].find(
       (value): value is string => typeof value === 'string' && Boolean(value.trim()),
     );
-    return { ok: false, error: message ?? 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.' };
+    const fallback = data?.code === 'USER_ALREADY_EXISTS'
+      ? 'Пользователь с таким email уже зарегистрирован.'
+      : 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.';
+    return { ok: false, error: message?.trim().split(/[\r\n]/, 1)[0] || fallback };
   } finally {
     finish();
   }

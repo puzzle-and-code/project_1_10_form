@@ -6,7 +6,6 @@ import {
 } from '@heroui/react';
 import { getForms, getFormsError, type FormSummary } from '../../api/forms';
 import { useAuth } from '../../context';
-import { mergeCreatedForms } from '../../api/formsData';
 import CreateForm from '../CreateForm';
 import DeleteFormDialog from './DeleteFormDialog';
 
@@ -45,7 +44,7 @@ function FormIcon() {
 
 export default function FormsPage() {
   const { user } = useAuth();
-  // Смена аккаунта сбрасывает список, включая только что созданные формы.
+  // При смене аккаунта заново загружаем его формы.
   return <FormsContent key={JSON.stringify([user?.id, user?.email])} />;
 }
 
@@ -60,11 +59,10 @@ function FormsContent() {
   } | null>(null);
   const currentResult = result?.key === requestKey ? result : null;
   const isLoading = currentResult === null;
-  const [createdForms, setCreatedForms] = useState<FormSummary[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [formToDelete, setFormToDelete] = useState<FormSummary | null>(null);
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
-  const forms = mergeCreatedForms(currentResult?.forms ?? [], createdForms)
+  const forms = (currentResult?.forms ?? [])
     .filter((form) => !deletedIds.has(form.id));
   const error = currentResult?.error ?? null;
   const [query, setQuery] = useState('');
@@ -100,12 +98,7 @@ function FormsContent() {
   }
 
   function handleCreated(form: FormSummary) {
-    setCreatedForms((previous) => [form, ...previous.filter((item) => item.id !== form.id)]);
-    setQuery('');
-    setStatus('all');
-    setNotice(`Форма «${form.title}» создана как черновик.`);
-    closeCreation();
-    navigate(`/forms/${encodeURIComponent(form.id)}`);
+    navigate(`/forms/${encodeURIComponent(form.id)}`, { replace: true });
   }
 
   function handleDeleted(form: FormSummary) {
@@ -148,12 +141,12 @@ function FormsContent() {
         <Alert.Content><Alert.Description>{notice}</Alert.Description></Alert.Content>
       </Alert>}
 
-      {isLoading && forms.length === 0 ? (
+      {isLoading ? (
         <div role="status" className="flex min-h-72 flex-col items-center justify-center gap-3">
           <Spinner aria-hidden="true" />
           <p>Загружаем ваши формы…</p>
         </div>
-      ) : error && forms.length === 0 ? (
+      ) : error ? (
         <EmptyState className="min-h-72 gap-4 rounded-2xl border border-border p-8 text-center">
           <div role="alert">
             <h2 className="mb-2 text-xl font-semibold">Не удалось загрузить формы</h2>
@@ -163,14 +156,6 @@ function FormsContent() {
         </EmptyState>
       ) : (
         <>
-          {error && <Alert status="warning" role="alert">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>Не удалось загрузить полный список</Alert.Title>
-              <Alert.Description>{error} Сейчас показаны формы, созданные в этой сессии.</Alert.Description>
-            </Alert.Content>
-          </Alert>}
-          {isLoading && <p role="status" className="text-sm text-muted">Обновляем список…</p>}
           <div className="flex flex-wrap items-end justify-between gap-4">
             <TextField value={query} onChange={setQuery} className="w-full sm:max-w-xs">
               <Label>Поиск по названию</Label>

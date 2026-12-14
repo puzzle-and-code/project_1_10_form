@@ -12,7 +12,7 @@ test('real API creates by JWT ownership and uses returned UUID for the detail ro
   const form = { id: uuid, title: 'Опрос курса', description: '', status: 'draft', createdAt: '2026-11-18T10:00:00Z', questions: [] };
   const http = axios.create({ adapter: async config => {
     calls.push({ method: config.method, url: config.url, body: config.data && JSON.parse(config.data), params: config.params });
-    const data = config.url === '/forms/draft' ? { formId: uuid } : config.url === '/forms' ? [form] : form;
+    const data = config.url === '/forms/draft' ? { id: uuid } : config.url === '/forms' ? [form] : form;
     return { data, status: 200, statusText: 'OK', headers: {}, config };
   } });
   const client = createFormsClient(http);

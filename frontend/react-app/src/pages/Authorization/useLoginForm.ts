@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MIN_PASSWORD_LENGTH } from '../../api/auth';
 import { useAuth } from '../../context';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,8 +25,8 @@ function validate(email: string, password: string): FieldErrors {
 
   if (!password) {
     errors.password = 'Пароль обязателен';
-  } else if (password.length < 6) {
-    errors.password = 'Пароль не менее 6 символов';
+  } else if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Пароль должен содержать минимум ${MIN_PASSWORD_LENGTH} символов`;
   }
 
   return errors;
