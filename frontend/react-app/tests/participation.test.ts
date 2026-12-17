@@ -4,7 +4,7 @@ import axios, { AxiosError } from 'axios';
 import { createFormsClient } from '../src/api/formsClient.ts';
 import { createPublicFormsClient } from '../src/api/publicFormsClient.ts';
 import { FormsError, type QuestionDto } from '../src/api/formsData.ts';
-import { parsePublicForm, parseResponseReceipt, validateAnswers } from '../src/api/formResponses.ts';
+import { createSubmissionId, parsePublicForm, parseResponseReceipt, validateAnswers } from '../src/api/formResponses.ts';
 
 function answerFixture() {
   const questions: QuestionDto[] = ['short_text', 'number', 'single_choice', 'multiple_choice'].map((type, index) => ({
@@ -84,6 +84,13 @@ test('real order sends a complete list and accepts only a matching server confir
   assert.deepEqual(await client.reorderQuestions('f1', ['q2', 'q1']), questions);
   malformed = true;
   await assert.rejects(client.reorderQuestions('f1', ['q2', 'q1']), /другой порядок/);
+});
+
+test('submission id is created without crypto.randomUUID on plain HTTP', () => {
+  const bytes = Uint8Array.of(0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff);
+  const id = createSubmissionId({ getRandomValues: target => { target.set(bytes); return target; } });
+  assert.equal(id, '00112233-4455-4677-8899-aabbccddeeff');
+  assert.match(createSubmissionId(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 
 test('closed forms and incomplete submission receipts never become a success', () => {

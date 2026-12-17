@@ -6,6 +6,17 @@ export interface FormAnswer { questionId: string; value: AnswerValue }
 export interface SubmitResponsePayload { submissionId: string; respondentName?: string; answers: FormAnswer[] }
 export interface ResponseReceipt { responseId: string; submittedAt: string }
 
+export function createSubmissionId(source: { randomUUID?: () => string; getRandomValues?: (bytes: Uint8Array) => Uint8Array } | undefined = globalThis.crypto): string {
+  if (typeof source?.randomUUID === 'function') return source.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof source?.getRandomValues === 'function') source.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export function validateAnswers(questions: QuestionDto[], drafts: AnswerDrafts) {
   const errors: Record<string, string> = {};
   const answers: FormAnswer[] = [];

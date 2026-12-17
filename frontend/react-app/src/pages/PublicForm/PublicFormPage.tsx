@@ -4,7 +4,7 @@ import { Alert, Button, Card, Checkbox, CheckboxGroup, Description, FieldError, 
 import { publicFormsClient } from '../../api/publicForms';
 import { getPublicFormsError } from '../../api/publicFormsClient';
 import type { FormDto, QuestionDto } from '../../api/formsData';
-import { validateAnswers, type AnswerDrafts, type ResponseReceipt } from '../../api/formResponses';
+import { createSubmissionId, validateAnswers, type AnswerDrafts, type ResponseReceipt } from '../../api/formResponses';
 
 export default function PublicFormPage() {
   const { id = '' } = useParams();
@@ -56,8 +56,8 @@ function ParticipantForm({ id }: { id: string }) {
     submitting.current = true;
     setSending(true);
     setSendError(null);
-    submissionId.current ||= crypto.randomUUID();
     try {
+      submissionId.current ||= createSubmissionId();
       const saved = await publicFormsClient.submitResponse(id, { submissionId: submissionId.current, answers: validation.answers });
       setReceipt(saved);
     } catch (error) {
