@@ -28,6 +28,14 @@ function ParticipantForm({ id }: { id: string }) {
   const validation = validateAnswers(questions, drafts);
 
   useEffect(() => {
+    const previous = document.title;
+    document.title = 'Asky · Заполнение формы';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     publicFormsClient.getForm(id, controller.signal).then(data => {
       if (!controller.signal.aborted) setForm(data);
@@ -70,7 +78,7 @@ function ParticipantForm({ id }: { id: string }) {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
-      <p className="mb-6 text-sm font-semibold tracking-wide text-muted">Конструктор форм · Заполнение формы</p>
+      <p className="mb-6 text-sm font-semibold tracking-wide text-muted">Asky · Заполнение формы</p>
 
       {loading ? <div role="status" className="flex items-center gap-3 py-12"><Spinner />Загружаем форму…</div> :
         loadError || !form ? (

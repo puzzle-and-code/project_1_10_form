@@ -11,7 +11,8 @@ export default function Header() {
     <header className="header">
       <div className="container header-inner">
         <Link to="/" className="logo">
-          Конструктор форм
+          <span className="logo-name">Asky</span>
+          <span className="logo-tagline">конструктор форм</span>
         </Link>
 
         <nav className="navigation flex items-center gap-4">
