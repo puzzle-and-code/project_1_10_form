@@ -1,6 +1,8 @@
 # Production stack. Postgres is the paper-prod `db` container, reached only
 # via the shared-postgres network (not paper-prod_internal).
 # Copy .env.production.example to /opt/apps/formbuilder/.env (mode 600).
+# Public hostname: http://asky.it-legko.ru (edge Caddy on paper :80/:443).
+# This stack keeps host :81 as IP fallback.
 
 name: formbuilder-prod
 
