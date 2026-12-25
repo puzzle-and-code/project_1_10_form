@@ -4,12 +4,12 @@ import { DEV_ACCESS_TOKEN, DevSessionError, getDevLogin } from '../src/api/devAc
 import { getFormsError } from '../src/api/formsClient.ts';
 
 test('test login is available only in development with the explicit credentials', () => {
-  const credentials = { email: 'admin@example.com', password: 'password123' };
+  const credentials = { login: 'admin@example.com', password: 'password123' };
   assert.equal(getDevLogin(credentials, true)?.accessToken, DEV_ACCESS_TOKEN);
-  assert.equal(getDevLogin(credentials, true)?.user.email, credentials.email);
+  assert.equal(getDevLogin(credentials, true)?.user.login, credentials.login);
   assert.equal(getDevLogin(credentials, false), null);
   assert.equal(getDevLogin({ ...credentials, password: 'wrong' }, true), null);
-  assert.equal(getDevLogin({ ...credentials, email: 'another@example.com' }, true), null);
+  assert.equal(getDevLogin({ ...credentials, login: 'another.student' }, true), null);
 });
 
 test('test account shows the account requirement instead of a connection failure', () => {

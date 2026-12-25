@@ -26,7 +26,7 @@ export const demoSession = {
     tokenStore.set(DEV_ACCESS_TOKEN);
     return {
       accessToken: DEV_ACCESS_TOKEN,
-      user: { id: 'demo-admin', email: 'admin@example.com', name: 'Admin' },
+      user: { id: 'demo-admin', login: 'admin@example.com', name: 'Admin' },
     };
   },
 };

@@ -1,26 +1,23 @@
 import { useState } from 'react';
-import { MIN_PASSWORD_LENGTH } from '../../api/auth';
+import { getLoginError, MIN_PASSWORD_LENGTH } from '../../api/auth';
 import { useAuth } from '../../context';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 interface FieldErrors {
-  email?: string;
+  login?: string;
   password?: string;
 }
 
 interface Touched {
-  email: boolean;
+  login: boolean;
   password: boolean;
 }
 
-function validate(email: string, password: string): FieldErrors {
+function validate(login: string, password: string): FieldErrors {
   const errors: FieldErrors = {};
+  const loginError = getLoginError(login);
 
-  if (!email) {
-    errors.email = 'Email обязателен';
-  } else if (!EMAIL_REGEX.test(email)) {
-    errors.email = 'Введите корректный email';
+  if (loginError) {
+    errors.login = loginError;
   }
 
   if (!password) {
@@ -33,18 +30,18 @@ function validate(email: string, password: string): FieldErrors {
 }
 
 export function useLoginForm() {
-  const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const { login: signIn } = useAuth();
+  const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
 
   // touched — показываем ошибку только после первого касания поля
-  const [touched, setTouched] = useState<Touched>({ email: false, password: false });
+  const [touched, setTouched] = useState<Touched>({ login: false, password: false });
 
   const [isLoading, setIsLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const fieldErrors = validate(email, password);
+  const fieldErrors = validate(login, password);
   const isFormValid = Object.keys(fieldErrors).length === 0;
 
   function handleBlur(field: keyof Touched) {
@@ -55,14 +52,14 @@ export function useLoginForm() {
     e.preventDefault();
 
     // Показываем все ошибки при попытке сабмита
-    setTouched({ email: true, password: true });
+    setTouched({ login: true, password: true });
     if (!isFormValid) return;
 
     setIsLoading(true);
     setServerError(null);
 
     try {
-      const result = await login({ email, password });
+      const result = await signIn({ login, password });
 
       if (result.ok) {
         setIsSuccess(true);
@@ -77,7 +74,7 @@ export function useLoginForm() {
   }
 
   return {
-    email,
+    login,
     password,
     touched,
     fieldErrors,
@@ -85,7 +82,7 @@ export function useLoginForm() {
     isLoading,
     serverError,
     isSuccess,
-    setEmail,
+    setLogin,
     setPassword,
     handleBlur,
     handleSubmit,

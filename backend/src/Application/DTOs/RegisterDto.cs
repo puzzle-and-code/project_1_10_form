@@ -12,18 +12,16 @@ namespace FormBuilderWithAnalytics.src.Application.DTOs
     public class RegisterDto : IValidatableObject
     {
         /// <summary>
-        /// Email в формате имя@домен.зона (например, user@example.com).
+        /// Логин: 3–255 символов, латиница, цифры и . _ @ -
+        /// Символ @ оставлен, чтобы старые аккаунты с email могли войти.
         /// </summary>
-        [JsonPropertyName("email")]
-        [Required(ErrorMessage = "Email обязателен")]
-        [StringLength(255, ErrorMessage = "Email не должен превышать 255 символов")]
-        // Маска "_@_._": что-то, "@", что-то, точка, что-то — без пробелов
-        // и без второй "@". Встроенный [EmailAddress] слишком мягкий
-        // (пропускает "a@b" без точки), поэтому явная регулярка.
+        [JsonPropertyName("login")]
+        [Required(ErrorMessage = "Логин обязателен")]
+        [StringLength(255, MinimumLength = 3, ErrorMessage = "Логин должен быть от 3 до 255 символов")]
         [RegularExpression(
-            @"^[^@\s]+@[^@\s]+\.[^@\s]+$",
-            ErrorMessage = "Email должен быть в формате имя@домен.зона")]
-        public string Email { get; set; } = string.Empty;
+            @"^[a-zA-Z0-9._@-]+$",
+            ErrorMessage = "Логин может содержать латиницу, цифры и символы . _ @ -")]
+        public string Login { get; set; } = string.Empty;
 
         /// <summary>
         /// Пароль: от 8 до 72 символов (72 — предел, который учитывает BCrypt),
