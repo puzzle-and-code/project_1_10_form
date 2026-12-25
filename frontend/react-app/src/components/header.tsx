@@ -21,7 +21,7 @@ export default function Header() {
 
           <div className="flex items-center gap-3 ml-2">
             <span className="text-sm font-medium text-default-600">
-              {user?.email}
+              {user?.login}
             </span>
             <Button size="sm" variant="danger-soft" onPress={() => logout()}>
               Выйти

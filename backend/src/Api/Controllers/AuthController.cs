@@ -20,11 +20,11 @@ public class AuthController : ControllerBase
     /// Регистрирует пользователя и сразу открывает сессию — так же, как вход.
     /// </summary>
     /// <remarks>
-    /// Email сохраняется в нижнем регистре. Пароль: 8–72 символа, хотя бы одна
+    /// Логин сохраняется в нижнем регистре. Пароль: 8–72 символа, хотя бы одна
     /// буква и одна цифра, без пробельных символов и кириллицы.
     /// </remarks>
     /// <response code="200">{ accessToken, user }; refresh-токен выставлен в HttpOnly-cookie.</response>
-    /// <response code="400">Данные не прошли проверку, либо email уже занят (в любом регистре): в теле message.</response>
+    /// <response code="400">Данные не прошли проверку, либо логин уже занят (в любом регистре): в теле message.</response>
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto model)
     {
@@ -56,7 +56,7 @@ public class AuthController : ControllerBase
         {
             return Unauthorized(new
             {
-                message = "Неверный email или пароль",
+                message = "Неверный логин или пароль",
                 code = "INVALID_CREDENTIALS"
             });
         }
@@ -77,7 +77,7 @@ public class AuthController : ControllerBase
         {
             return Unauthorized(new
             {
-                message = "Неверный email или пароль",
+                message = "Неверный логин или пароль",
                 code = "INVALID_CREDENTIALS"
             });
         }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { MIN_PASSWORD_LENGTH } from '../api/auth'
+import { getLoginError, MIN_PASSWORD_LENGTH } from '../api/auth'
 import { useAuth } from '../context'
 import {
   Button,
@@ -12,7 +12,7 @@ import {
 } from '@heroui/react'
 
 export default function SignPage() {
-  const [email, setEmail] = useState('')
+  const [login, setLogin] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -32,11 +32,7 @@ export default function SignPage() {
 
   // Проверяем текущие значения полей.
   const errors = {
-    email: !email.trim()
-      ? 'Введите email'
-      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-        ? 'Введите корректный email'
-        : '',
+    login: getLoginError(login),
 
     name: !name.trim() ? 'Введите имя' : '',
 
@@ -58,7 +54,7 @@ export default function SignPage() {
     setPending(true)
     try {
       const result = await register({
-        email: email.trim().toLowerCase(),
+        login: login.trim().toLowerCase(),
         password,
         display_name: name.trim(),
       })
@@ -76,7 +72,7 @@ export default function SignPage() {
       </h1>
 
       <p className="mb-6 text-sm">
-        Введите email, имя и придумайте пароль.
+        Введите логин, имя и придумайте пароль.
       </p>
 
       <form
@@ -85,20 +81,20 @@ export default function SignPage() {
         className="flex flex-col gap-4"
       >
         <TextField
-          value={email}
-          onChange={setEmail}
+          value={login}
+          onChange={setLogin}
           isRequired
           validationBehavior="aria"
-          isInvalid={submitted && Boolean(errors.email)}
+          isInvalid={submitted && Boolean(errors.login)}
         >
-          <Label>Email</Label>
+          <Label>Логин</Label>
           <Input
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
+            name="login"
+            type="text"
+            autoComplete="username"
+            placeholder="student"
           />
-          <FieldError>{errors.email}</FieldError>
+          <FieldError>{errors.login}</FieldError>
         </TextField>
 
         <TextField

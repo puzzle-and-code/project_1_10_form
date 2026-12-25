@@ -79,6 +79,9 @@ function ParticipantForm({ id }: { id: string }) {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
       <p className="mb-6 text-sm font-semibold tracking-wide text-muted">Asky · Заполнение формы</p>
+      <p className="mb-6 text-xs leading-5 text-muted">
+        Учебный проект. Не указывайте реальные персональные данные. Ответы сохраняются только для демонстрации работы формы.
+      </p>
 
       {loading ? <div role="status" className="flex items-center gap-3 py-12"><Spinner />Загружаем форму…</div> :
         loadError || !form ? (

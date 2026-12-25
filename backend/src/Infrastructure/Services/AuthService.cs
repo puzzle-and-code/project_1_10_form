@@ -22,19 +22,19 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
     {
-        // Email хранится и ищется в нижнем регистре: User@Mail.com и user@mail.com — один адрес.
-        var email = NormalizeEmail(dto.Email);
+        // Логин хранится и ищется в нижнем регистре: Student и student — один логин.
+        var login = NormalizeLogin(dto.Login);
 
-        if (await EmailExistsAsync(email))
+        if (await LoginExistsAsync(login))
         {
-            throw new InvalidOperationException(EmailTakenMessage);
+            throw new InvalidOperationException(LoginTakenMessage);
         }
 
         string passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
         var user = new User
         {
-            email = email,
+            email = login,
             password_hash = passwordHash,
             display_name = dto.DisplayName,
             created_at = DateTime.UtcNow
@@ -48,12 +48,12 @@ public class AuthService : IAuthService
         catch (DbUpdateException)
         {
             // Два одинаковых запроса одновременно: проверку выше прошли оба, а
-            // уникальный индекс по email пропустил только один. Второй получает
+            // уникальный индекс по логину пропустил только один. Второй получает
             // ту же понятную ошибку, а не технический отчёт.
             _context.Entry(user).State = EntityState.Detached;
-            if (await EmailExistsAsync(email))
+            if (await LoginExistsAsync(login))
             {
-                throw new InvalidOperationException(EmailTakenMessage);
+                throw new InvalidOperationException(LoginTakenMessage);
             }
 
             throw;
@@ -74,26 +74,26 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrEmpty(dto.Password))
+        if (string.IsNullOrWhiteSpace(dto.Login) || string.IsNullOrEmpty(dto.Password))
         {
-            throw new UnauthorizedAccessException("Неверный email или пароль");
+            throw new UnauthorizedAccessException("Неверный логин или пароль");
         }
 
-        // Регистр email при входе не важен: в базе адреса лежат в нижнем регистре.
-        var email = NormalizeEmail(dto.Email);
+        // Регистр логина при входе не важен: в базе значения лежат в нижнем регистре.
+        var login = NormalizeLogin(dto.Login);
 
         var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.email.ToLower() == email);
+            .FirstOrDefaultAsync(u => u.email.ToLower() == login);
 
         if (user == null)
         {
-            throw new UnauthorizedAccessException("Неверный email или пароль");
+            throw new UnauthorizedAccessException("Неверный логин или пароль");
         }
 
         bool isPasswordValid = BCrypt.Net.BCrypt.Verify(dto.Password, user.password_hash);
         if (!isPasswordValid)
         {
-            throw new UnauthorizedAccessException("Неверный email или пароль");
+            throw new UnauthorizedAccessException("Неверный логин или пароль");
         }
 
         var accessToken = _jwtTokenService.GenerateAccessToken(user);
@@ -179,14 +179,14 @@ public class AuthService : IAuthService
         await _context.SaveChangesAsync();
     }
 
-    private const string EmailTakenMessage = "Пользователь с таким email уже зарегистрирован.";
+    private const string LoginTakenMessage = "Пользователь с таким логином уже зарегистрирован.";
 
-    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+    private static string NormalizeLogin(string login) => login.Trim().ToLowerInvariant();
 
     // ToLower() в запросе нужен, чтобы находить и старые записи, сохранённые до
     // нормализации с заглавными буквами.
-    private Task<bool> EmailExistsAsync(string normalizedEmail) =>
-        _context.Users.AnyAsync(u => u.email.ToLower() == normalizedEmail);
+    private Task<bool> LoginExistsAsync(string normalizedLogin) =>
+        _context.Users.AnyAsync(u => u.email.ToLower() == normalizedLogin);
 
     private static string HashToken(string token)
     {
@@ -197,7 +197,7 @@ public class AuthService : IAuthService
     private static UserDto MapUser(User user) => new()
     {
         Id = user.id,
-        Email = user.email,
+        Login = user.email,
         DisplayName = user.display_name
     };
 }

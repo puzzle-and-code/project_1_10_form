@@ -96,7 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (result.ok && result.data) {
         clearFormListChanges();
         const authData: AuthResponse = result.data;
-        setUser(authData.user ?? { email: payload.email });
+        setUser(authData.user ?? { login: payload.login });
       }
       return result;
     },
@@ -107,7 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const result = await registerRequest(payload);
     if (result.ok && result.data) {
       clearFormListChanges();
-      setUser(result.data.user ?? { email: payload.email });
+      setUser(result.data.user ?? { login: payload.login });
     }
     return result;
   }, []);

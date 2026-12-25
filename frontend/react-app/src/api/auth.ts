@@ -6,13 +6,23 @@ import { tokenStore } from './tokenStore.ts';
 
 export interface User {
   id?: string | number;
-  email: string;
+  login: string;
   name?: string;
 }
 
 export interface LoginPayload {
-  email: string;
+  login: string;
   password: string;
+}
+
+export const LOGIN_PATTERN = /^[a-zA-Z0-9._@-]{3,255}$/;
+
+export function getLoginError(value: string): string {
+  const login = value.trim();
+  if (!login) return 'Введите логин';
+  if (login.length < 3) return 'Логин должен содержать минимум 3 символа';
+  if (!LOGIN_PATTERN.test(login)) return 'Логин может содержать латиницу, цифры и символы . _ @ -';
+  return '';
 }
 
 export interface RegisterPayload extends LoginPayload {
@@ -54,7 +64,7 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResult> 
     const serverMessage =
       error?.response?.data?.message ||
       error?.response?.data?.error ||
-      (error?.response?.status === 401 ? 'Неверный email или пароль' : null);
+      (error?.response?.status === 401 ? 'Неверный логин или пароль' : null);
 
     return {
       ok: false,
@@ -82,7 +92,7 @@ export async function registerRequest(payload: RegisterPayload): Promise<LoginRe
       (value): value is string => typeof value === 'string' && Boolean(value.trim()),
     );
     const fallback = data?.code === 'USER_ALREADY_EXISTS'
-      ? 'Пользователь с таким email уже зарегистрирован.'
+      ? 'Пользователь с таким логином уже зарегистрирован.'
       : 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.';
     return { ok: false, error: message?.trim().split(/[\r\n]/, 1)[0] || fallback };
   } finally {

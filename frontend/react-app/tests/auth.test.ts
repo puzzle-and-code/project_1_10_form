@@ -15,8 +15,8 @@ function unauthorized(config: InternalAxiosRequestConfig) {
 }
 
 test('registration starts a session from the register response', async () => {
-  const payload = { email: 'new@example.test', password: 'Example8', display_name: 'Тест' };
-  const user = { id: 'new-user', email: payload.email, displayName: payload.display_name };
+  const payload = { login: 'new.student', password: 'Example8', display_name: 'Тест' };
+  const user = { id: 'new-user', login: payload.login, displayName: payload.display_name };
   refreshClient.defaults.adapter = async config => {
     assert.equal(config.url, '/auth/register');
     assert.equal(config.method, 'post');
@@ -30,13 +30,13 @@ test('registration starts a session from the register response', async () => {
   tokenStore.clear();
 });
 
-test('duplicate email shows only the public message and leaves the session empty', async () => {
-  const message = 'Этот email уже занят.';
+test('duplicate login shows only the public message and leaves the session empty', async () => {
+  const message = 'Этот логин уже занят.';
   refreshClient.defaults.adapter = async config => {
     const data = { code: 'USER_ALREADY_EXISTS', message, detail: 'Internal exception', traceId: 'private' };
     throw new AxiosError('Request failed', undefined, config, undefined, response(config, 400, data));
   };
-  const result = await registerRequest({ email: 'taken@example.test', password: 'Example8', display_name: 'Тест' });
+  const result = await registerRequest({ login: 'taken.student', password: 'Example8', display_name: 'Тест' });
   assert.deepEqual(result, { ok: false, error: message });
   assert.equal(tokenStore.get(), null);
 });
@@ -163,9 +163,9 @@ test('leaving the test session clears local login without revoking a real refres
   assert.equal(calls, 0);
 });
 
-test('registration starts a session from its own response and reports duplicate email', async () => {
-  const payload = { email: 'new@example.test', password: 'Example123', display_name: 'New' };
-  const user = { id: 'new', email: payload.email };
+test('registration starts a session from its own response and reports duplicate login', async () => {
+  const payload = { login: 'new.student', password: 'Example123', display_name: 'New' };
+  const user = { id: 'new', login: payload.login };
   tokenStore.clear();
   refreshClient.defaults.adapter = async config => {
     assert.equal(config.method, 'post');
@@ -180,8 +180,8 @@ test('registration starts a session from its own response and reports duplicate 
 
   tokenStore.clear();
   refreshClient.defaults.adapter = async config => {
-    throw new AxiosError('Bad request', undefined, config, undefined, response(config, 400, { message: 'Email уже занят.' }));
+    throw new AxiosError('Bad request', undefined, config, undefined, response(config, 400, { message: 'Логин уже занят.' }));
   };
-  assert.deepEqual(await registerRequest(payload), { ok: false, error: 'Email уже занят.' });
+  assert.deepEqual(await registerRequest(payload), { ok: false, error: 'Логин уже занят.' });
   assert.equal(tokenStore.get(), null);
 });

@@ -1,12 +1,14 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace FormBuilderWithAnalytics.src.Application.DTOs
 {
-    // 2. Для логина (нужны только email и пароль)
+    // Для входа нужны логин и пароль.
     public class LoginDto
     {
+        [JsonPropertyName("login")]
         [Required]
-        public string Email { get; set; }
+        public string Login { get; set; }
 
         [Required]
         public string Password { get; set; }

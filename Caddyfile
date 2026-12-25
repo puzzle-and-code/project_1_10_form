@@ -4,6 +4,7 @@
 
 http://asky.it-legko.ru {
 	encode gzip
+	header X-Robots-Tag "noindex, nofollow, noarchive"
 
 	handle /api* {
 		reverse_proxy api:8080
@@ -16,6 +17,7 @@ http://asky.it-legko.ru {
 
 :80 {
 	encode gzip
+	header X-Robots-Tag "noindex, nofollow, noarchive"
 
 	handle /api* {
 		reverse_proxy api:8080
@@ -29,6 +31,7 @@ http://asky.it-legko.ru {
 :443 {
 	tls internal
 	encode gzip
+	header X-Robots-Tag "noindex, nofollow, noarchive"
 
 	handle /api* {
 		reverse_proxy api:8080

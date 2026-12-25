@@ -45,7 +45,7 @@ function FormIcon() {
 export default function FormsPage() {
   const { user } = useAuth();
   // При смене аккаунта заново загружаем его формы.
-  return <FormsContent key={JSON.stringify([user?.id, user?.email])} />;
+  return <FormsContent key={JSON.stringify([user?.id, user?.login])} />;
 }
 
 function FormsContent() {

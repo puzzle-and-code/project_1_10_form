@@ -18,7 +18,7 @@ import { useLoginForm } from './useLoginForm';
 export default function AuthorizationPage() {
   const navigate = useNavigate();
   const {
-    email,
+    login,
     password,
     touched,
     fieldErrors,
@@ -26,7 +26,7 @@ export default function AuthorizationPage() {
     isLoading,
     serverError,
     isSuccess,
-    setEmail,
+    setLogin,
     setPassword,
     handleBlur,
     handleSubmit,
@@ -61,7 +61,7 @@ export default function AuthorizationPage() {
       <CardRoot className="w-full max-w-sm shadow-md">
         <CardHeader className="px-6 pt-7 pb-2 flex flex-col gap-1">
           <CardTitle className="text-xl font-semibold">Вход</CardTitle>
-          <CardDescription>Введите email и пароль для входа</CardDescription>
+          <CardDescription>Введите логин и пароль для входа</CardDescription>
         </CardHeader>
 
         <CardContent className="px-6 pb-7 flex flex-col gap-5">
@@ -75,25 +75,24 @@ export default function AuthorizationPage() {
           )}
 
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-            {/* Email */}
             <TextField
-              value={email}
-              onChange={setEmail}
-              onBlur={() => handleBlur('email')}
-              isInvalid={touched.email && !!fieldErrors.email}
+              value={login}
+              onChange={setLogin}
+              onBlur={() => handleBlur('login')}
+              isInvalid={touched.login && !!fieldErrors.login}
               isDisabled={isLoading}
               className="flex flex-col gap-1"
             >
-              <Label className="text-sm font-medium">Email</Label>
+              <Label className="text-sm font-medium">Логин</Label>
               <Input
-                id="login-email"
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
+                id="login-username"
+                type="text"
+                placeholder="student"
+                autoComplete="username"
                 className="input"
               />
               <FieldError className="text-danger text-xs">
-                {touched.email ? fieldErrors.email : null}
+                {touched.login ? fieldErrors.login : null}
               </FieldError>
             </TextField>
 
